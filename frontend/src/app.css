@@ -630,3 +630,7 @@ button.danger:hover {
   margin-top: 24px;
   max-width: 500px;
 }
+
+.service-description-field {
+  grid-column: 1 / -1;
+}

@@ -66,6 +66,7 @@ export default function QuotationEditorPage() {
   const [discountAmount, setDiscountAmount] = useState("");
   const [contactName, setContactName] = useState(isNew ? "Tugberk Keselioglu" : "");
   const [contactEmail, setContactEmail] = useState(isNew ? "tugberk@viziwall.com" : "");
+  const [serviceDescription, setServiceDescription] = useState("");
   const [notes, setNotes] = useState("");
   const [validUntil, setValidUntil] = useState("");
   const [items, setItems] = useState<DraftLineItem[]>([newLineItem("led_wall")]);
@@ -93,6 +94,7 @@ export default function QuotationEditorPage() {
     setDiscountAmount(existing.discount_amount ?? "");
     setContactName(existing.contact_name ?? "Tugberk Keselioglu");
     setContactEmail(existing.contact_email ?? "tugberk@viziwall.com");
+    setServiceDescription(existing.service_description || "");
     setNotes(existing.notes || "");
     setValidUntil(existing.valid_until || "");
     setItems(
@@ -114,7 +116,7 @@ export default function QuotationEditorPage() {
   }, [
     customerId, eventId, addingEvent, eventName, eventVenue, eventStart, eventEnd,
     installationDays, status, currency, taxRate, advancePayment, discountAmount, contactName, contactEmail,
-    notes, validUntil, items,
+    serviceDescription, notes, validUntil, items,
   ]);
 
   useEffect(() => {
@@ -244,7 +246,7 @@ export default function QuotationEditorPage() {
       advance_payment_percent: advancePayment.trim() ? parseFloat(advancePayment) : null,
       notes: notes || null,
       valid_until: validUntil || null,
-      service_description: existing?.service_description ?? null,
+      service_description: serviceDescription.trim() || null,
       discount_amount: discountAmount.trim() ? parseFloat(discountAmount) : null,
       historical_total_amount: existing?.historical_total_amount ? Number(existing.historical_total_amount) : null,
       quotation_date_text: existing?.quotation_date_text ?? null,
@@ -374,6 +376,14 @@ export default function QuotationEditorPage() {
             type="number" step="1" min="0"
             value={installationDays}
             onChange={(e) => setInstallationDays(e.target.value)}
+          />
+        </label>
+        <label className="service-description-field">
+          Service Description
+          <textarea
+            value={serviceDescription}
+            onChange={(e) => setServiceDescription(e.target.value)}
+            placeholder="Leave blank to auto-generate from the line items (e.g. &quot;End-to-End LED Wall Rental and Setup&quot;)"
           />
         </label>
         <label>

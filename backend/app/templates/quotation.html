@@ -85,11 +85,12 @@
     </div>
 </div>
 
+{% set service_description_text = quotation.service_description or service_description_headline %}
 {% set service_description %}
-{% if service_description_headline %}
+{% if service_description_text %}
 <div class="service-description">
     <h3>Service Description</h3>
-    <p>{{ service_description_headline }}</p>
+    <p>{{ service_description_text }}</p>
     {% if quotation.rental_period_days %}
     <p class="rental-note">*{{ quotation.rental_period_days }} day{{ 's' if quotation.rental_period_days != 1 else '' }} rental period including installation ({{ quotation.installation_days }} day{{ 's' if quotation.installation_days != 1 else '' }} installation time + event duration)</p>
     {% endif %}
