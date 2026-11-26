@@ -284,3 +284,16 @@ class QuotationListOut(BaseModel):
             return self.historical_total_amount
         tax_amount = subtotal * (self.tax_rate_percent / Decimal("100"))
         return subtotal + tax_amount
+
+
+# --- Saved quotation PDFs ---
+
+class QuotationPdfOut(BaseModel):
+    """Metadata of a stored quotation PDF. The PDF bytes are only served by the download endpoint."""
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    quotation_id: str
+    filename: str
+    size_bytes: int
+    created_at: datetime
+    created_by: Optional[UserOut] = None

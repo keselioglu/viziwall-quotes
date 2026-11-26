@@ -1,13 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, load_only
 
 from app.auth import get_current_user
 from app.database import get_db
-from app.models import Quotation, QuoteLineItem, QuoteStatus, User
+from app.models import Quotation, QuotationPdf, QuoteLineItem, QuoteStatus, User
 from app.pdf import render_quotation_html, render_quotation_pdf
 from app.quote_numbering import generate_quote_number
-from app.schemas.schemas import QuotationCreate, QuotationListOut, QuotationOut, QuotationUpdate
+from app.schemas.schemas import (
+    QuotationCreate, QuotationListOut, QuotationOut, QuotationPdfOut, QuotationUpdate,
+)
 
 router = APIRouter(prefix="/quotations", tags=["quotations"], dependencies=[Depends(get_current_user)])
 
@@ -125,3 +127,95 @@ def view_quotation(quotation_id: str, db: Session = Depends(get_db)):
     quotation_out = QuotationOut.model_validate(quotation)
     html_content = render_quotation_html(quotation_out)
     return Response(content=html_content, media_type="text/html")
+
+
+# --- Saved PDFs: stored snapshots of the quotation PDF (bytes live in quotation_pdfs.content) ---
+
+def _pdf_metadata_query(db: Session):
+    """Query on QuotationPdf that never loads the (large) content column."""
+    return db.query(QuotationPdf).options(
+        load_only(
+            QuotationPdf.id, QuotationPdf.quotation_id, QuotationPdf.filename,
+            QuotationPdf.size_bytes, QuotationPdf.created_by_id, QuotationPdf.created_at,
+        ),
+        joinedload(QuotationPdf.created_by),
+    )
+
+
+def _ensure_quotation_exists(db: Session, quotation_id: str) -> None:
+    exists = db.query(Quotation.id).filter(Quotation.id == quotation_id).first()
+    if not exists:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+
+
+@router.post("/{quotation_id}/pdfs", response_model=QuotationPdfOut, status_code=201)
+def create_quotation_pdf(
+    quotation_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    quotation = _with_relations(db.query(Quotation)).filter(Quotation.id == quotation_id).first()
+    if not quotation:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+
+    quotation_out = QuotationOut.model_validate(quotation)
+    try:
+        pdf_bytes = render_quotation_pdf(quotation_out)
+    except (ImportError, OSError):
+        # WeasyPrint or its native GTK/Pango libs are missing (e.g. on a Windows dev machine).
+        raise HTTPException(status_code=503, detail="PDF generation is not available on this server")
+
+    existing = db.query(QuotationPdf.id).filter(QuotationPdf.quotation_id == quotation_id).count()
+    filename = f"{quotation.quote_number}.pdf" if existing == 0 else f"{quotation.quote_number}-v{existing + 1}.pdf"
+
+    pdf = QuotationPdf(
+        quotation_id=quotation_id,
+        filename=filename,
+        content=pdf_bytes,
+        size_bytes=len(pdf_bytes),
+        created_by_id=current_user.id,
+    )
+    db.add(pdf)
+    db.commit()
+    return _pdf_metadata_query(db).filter(QuotationPdf.id == pdf.id).first()
+
+
+@router.get("/{quotation_id}/pdfs", response_model=list[QuotationPdfOut])
+def list_quotation_pdfs(quotation_id: str, db: Session = Depends(get_db)):
+    _ensure_quotation_exists(db, quotation_id)
+    return (
+        _pdf_metadata_query(db)
+        .filter(QuotationPdf.quotation_id == quotation_id)
+        .order_by(QuotationPdf.created_at.desc())
+        .all()
+    )
+
+
+@router.get("/{quotation_id}/pdfs/{pdf_id}")
+def download_quotation_pdf(quotation_id: str, pdf_id: str, db: Session = Depends(get_db)):
+    pdf = (
+        db.query(QuotationPdf)
+        .filter(QuotationPdf.id == pdf_id, QuotationPdf.quotation_id == quotation_id)
+        .first()
+    )
+    if not pdf:
+        raise HTTPException(status_code=404, detail="PDF not found")
+    return Response(
+        content=pdf.content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{pdf.filename}"'},
+    )
+
+
+@router.delete("/{quotation_id}/pdfs/{pdf_id}", status_code=204)
+def delete_quotation_pdf(quotation_id: str, pdf_id: str, db: Session = Depends(get_db)):
+    pdf = (
+        db.query(QuotationPdf)
+        .options(load_only(QuotationPdf.id, QuotationPdf.quotation_id))
+        .filter(QuotationPdf.id == pdf_id, QuotationPdf.quotation_id == quotation_id)
+        .first()
+    )
+    if not pdf:
+        raise HTTPException(status_code=404, detail="PDF not found")
+    db.delete(pdf)
+    db.commit()

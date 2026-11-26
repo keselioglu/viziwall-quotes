@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    Boolean, Column, Date, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text,
+    Boolean, Column, Date, DateTime, Enum, ForeignKey, Integer, LargeBinary, Numeric, String, Text,
 )
 from sqlalchemy.orm import relationship
 
@@ -135,6 +135,8 @@ class Quotation(Base):
     customer = relationship("Customer", back_populates="quotations")
     created_by = relationship("User")
     line_items = relationship("QuoteLineItem", back_populates="quotation", cascade="all, delete-orphan", order_by="QuoteLineItem.sort_order")
+    # Saved PDF snapshots. Never eager-loaded with quotations (the content column holds the bytes).
+    pdfs = relationship("QuotationPdf", cascade="all, delete-orphan", order_by="QuotationPdf.created_at.desc()", lazy="select")
 
     @property
     def subtotal(self):
@@ -209,3 +211,18 @@ class QuoteLineItem(Base):
     @property
     def product_type(self):
         return self.product.product_type if self.product else None
+
+
+class QuotationPdf(Base):
+    """A stored PDF snapshot of a quotation, as it was when the PDF was saved."""
+    __tablename__ = "quotation_pdfs"
+
+    id = Column(String(36), primary_key=True, default=gen_uuid)
+    quotation_id = Column(String(36), ForeignKey("quotations.id"), nullable=False, index=True)
+    filename = Column(String, nullable=False)
+    content = Column(LargeBinary, nullable=False)
+    size_bytes = Column(Integer, nullable=False)
+    created_by_id = Column(String(36), ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    created_by = relationship("User")
