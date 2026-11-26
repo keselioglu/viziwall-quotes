@@ -134,3 +134,19 @@ export interface QuotationInput {
   contact_email: string | null;
   line_items: QuoteLineItemInput[];
 }
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  is_active: boolean;
+}
+
+export interface QuotationPdf {
+  id: string;
+  quotation_id: string;
+  filename: string;
+  size_bytes: number;
+  created_at: string;
+  created_by: User | null;
+}

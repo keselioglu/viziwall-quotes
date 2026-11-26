@@ -1,7 +1,7 @@
 import { api } from "./client";
 import type {
   Customer, CustomerInput, Event, EventInput, Product, ProductInput, Quotation, QuotationInput,
-  QuotationListItem,
+  QuotationListItem, QuotationPdf,
 } from "../types";
 
 export async function login(email: string, password: string): Promise<string> {
@@ -76,3 +76,27 @@ export const restoreQuotation = (id: string) =>
 
 export const getQuotationPdfUrl = (id: string) =>
   `${import.meta.env.VITE_API_URL}/quotations/${id}/pdf`;
+
+// --- Saved quotation PDFs ---
+
+export const getQuotationPdfs = (id: string) =>
+  api.get<QuotationPdf[]>(`/quotations/${id}/pdfs`).then((r) => r.data);
+
+export const createQuotationPdf = (id: string) =>
+  api.post<QuotationPdf>(`/quotations/${id}/pdfs`).then((r) => r.data);
+
+export const deleteQuotationPdf = (id: string, pdfId: string) =>
+  api.delete(`/quotations/${id}/pdfs/${pdfId}`);
+
+// Downloads go through the authenticated axios client (a plain link would not send the token).
+export async function downloadQuotationPdf(id: string, pdfId: string, filename: string) {
+  const { data } = await api.get<Blob>(`/quotations/${id}/pdfs/${pdfId}`, { responseType: "blob" });
+  const url = URL.createObjectURL(data);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

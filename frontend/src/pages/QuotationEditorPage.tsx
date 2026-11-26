@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import axios from "axios";
 import {
-  createEvent, createQuotation, getCustomers, getEvents, getProducts, getQuotation, updateQuotation,
+  createEvent, createQuotation, createQuotationPdf, deleteQuotationPdf, downloadQuotationPdf, getCustomers,
+  getEvents, getProducts, getQuotation, getQuotationPdfs, updateQuotation,
 } from "../api/endpoints";
 import { setNavGuard } from "../navGuard";
 import { openQuotationView } from "../viewQuotation";
@@ -21,6 +23,24 @@ const CATEGORIES: { type: ProductType; label: string }[] = [
 interface DraftLineItem extends QuoteLineItemInput {
   key: string;
   category: ProductType;
+}
+
+function apiErrorMessage(err: unknown, fallback: string): string {
+  if (axios.isAxiosError(err)) {
+    const detail = err.response?.data?.detail;
+    if (typeof detail === "string" && detail) return `${fallback} ${detail}`;
+  }
+  return fallback;
+}
+
+// Backend timestamps are naive UTC (datetime.utcnow); mark them as UTC so they show in local time.
+function formatDateTime(iso: string): string {
+  const hasZone = /(Z|[+-]\d{2}:?\d{2})$/.test(iso);
+  return new Date(hasZone ? iso : `${iso}Z`).toLocaleString();
+}
+
+function formatSize(bytes: number): string {
+  return `${(bytes / 1024).toFixed(1)} KB`;
 }
 
 function newLineItem(category: ProductType): DraftLineItem {
@@ -44,6 +64,12 @@ export default function QuotationEditorPage() {
   const { data: existing } = useQuery({
     queryKey: ["quotation", id],
     queryFn: () => getQuotation(id!),
+    enabled: !isNew,
+  });
+
+  const { data: savedPdfs, isLoading: pdfsLoading } = useQuery({
+    queryKey: ["quotationPdfs", id],
+    queryFn: () => getQuotationPdfs(id!),
     enabled: !isNew,
   });
 
@@ -71,6 +97,7 @@ export default function QuotationEditorPage() {
   const [validUntil, setValidUntil] = useState("");
   const [items, setItems] = useState<DraftLineItem[]>([newLineItem("led_wall")]);
   const [viewError, setViewError] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const loadedRef = useRef(isNew);
 
@@ -146,6 +173,16 @@ export default function QuotationEditorPage() {
       queryClient.invalidateQueries({ queryKey: ["quotation", saved.id] });
       navigate(`/quotations/${saved.id}`);
     },
+  });
+
+  const createPdfMutation = useMutation({
+    mutationFn: () => createQuotationPdf(id!),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["quotationPdfs", id] }),
+  });
+
+  const deletePdfMutation = useMutation({
+    mutationFn: (pdfId: string) => deleteQuotationPdf(id!, pdfId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["quotationPdfs", id] }),
   });
 
   function updateItem(key: string, patch: Partial<DraftLineItem>) {
@@ -286,6 +323,45 @@ export default function QuotationEditorPage() {
     }
   }
 
+  async function handleSavePdf() {
+    if (isNew) return;
+    setPdfError(null);
+    const input = await buildInput();
+    if (!input) return;
+    try {
+      // Save first so the stored PDF matches what is on screen.
+      await saveMutation.mutateAsync(input);
+    } catch {
+      setPdfError("Could not save the quotation, so no PDF was generated.");
+      return;
+    }
+    try {
+      await createPdfMutation.mutateAsync();
+    } catch (err) {
+      setPdfError(apiErrorMessage(err, "Failed to generate the PDF."));
+    }
+  }
+
+  async function handleDownloadPdf(pdfId: string, filename: string) {
+    setPdfError(null);
+    try {
+      await downloadQuotationPdf(id!, pdfId, filename);
+    } catch {
+      setPdfError("Failed to download the PDF.");
+    }
+  }
+
+  async function handleDeletePdf(pdfId: string, filename: string) {
+    if (!window.confirm(`Delete saved PDF "${filename}"?`)) return;
+    setPdfError(null);
+    try {
+      await deletePdfMutation.mutateAsync(pdfId);
+    } catch (err) {
+      setPdfError(apiErrorMessage(err, "Failed to delete the PDF."));
+    }
+  }
+
+  const pdfBusy = saveMutation.isPending || createPdfMutation.isPending;
   const { subtotal, discount, tax, total, advance } = computeTotals();
 
   return (
@@ -299,10 +375,16 @@ export default function QuotationEditorPage() {
           <button onClick={handleSave} disabled={saveMutation.isPending}>
             {saveMutation.isPending ? "Saving..." : "Save"}
           </button>
+          {!isNew && (
+            <button onClick={handleSavePdf} disabled={pdfBusy}>
+              {createPdfMutation.isPending ? "Generating..." : "Save PDF"}
+            </button>
+          )}
         </div>
       </div>
       {viewError && <p className="form-error">{viewError}</p>}
       {saveMutation.isError && <p className="form-error">Failed to save quotation.</p>}
+      {pdfError && <p className="form-error">{pdfError}</p>}
 
       <div className="quote-form-grid">
         <label>
@@ -522,6 +604,53 @@ export default function QuotationEditorPage() {
         Notes
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
+
+      {!isNew && (
+        <>
+          <h2 className="section-title">Saved PDFs</h2>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Created</th>
+                <th>Size</th>
+                <th>Created By</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {pdfsLoading ? (
+                <tr><td colSpan={5} className="empty-row">Loading...</td></tr>
+              ) : !savedPdfs?.length ? (
+                <tr>
+                  <td colSpan={5} className="empty-row">
+                    {createPdfMutation.isPending ? "Generating..." : "No saved PDFs yet. Use Save PDF to store one."}
+                  </td>
+                </tr>
+              ) : (
+                savedPdfs.map((pdf) => (
+                  <tr key={pdf.id}>
+                    <td>{pdf.filename}</td>
+                    <td>{formatDateTime(pdf.created_at)}</td>
+                    <td>{formatSize(pdf.size_bytes)}</td>
+                    <td>{pdf.created_by?.name || <span className="muted">(unknown)</span>}</td>
+                    <td className="row-actions">
+                      <button onClick={() => handleDownloadPdf(pdf.id, pdf.filename)}>Download</button>
+                      <button
+                        className="danger"
+                        onClick={() => handleDeletePdf(pdf.id, pdf.filename)}
+                        disabled={deletePdfMutation.isPending}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </>
+      )}
     </div>
   );
 }
