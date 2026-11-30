@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
@@ -98,12 +98,36 @@ export default function QuotationEditorPage() {
   const [items, setItems] = useState<DraftLineItem[]>([newLineItem("led_wall")]);
   const [viewError, setViewError] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
-  const [dirty, setDirty] = useState(false);
-  const loadedRef = useRef(isNew);
+  // Unsaved-changes tracking: compare the editable form against a baseline taken after load/save.
+  // Line item keys are left out so new object references never count as a change.
+  const snapshot = useMemo(
+    () =>
+      JSON.stringify({
+        customerId, eventId, addingEvent, eventName, eventVenue, eventStart, eventEnd,
+        installationDays, status, currency, taxRate, advancePayment, discountAmount, contactName, contactEmail,
+        serviceDescription, notes, validUntil,
+        items: items.map((it) => ({
+          product_id: it.product_id,
+          description: it.description,
+          quantity: it.quantity,
+          unit_price: it.unit_price,
+          category: it.category,
+        })),
+      }),
+    [
+      customerId, eventId, addingEvent, eventName, eventVenue, eventStart, eventEnd,
+      installationDays, status, currency, taxRate, advancePayment, discountAmount, contactName, contactEmail,
+      serviceDescription, notes, validUntil, items,
+    ]
+  );
+  const [baseline, setBaseline] = useState<string | null>(isNew ? snapshot : null);
+  const [loadTick, setLoadTick] = useState(0);
+  const captureBaselineRef = useRef(false);
+  const saveSnapshotRef = useRef<string | null>(null);
+  const dirty = baseline !== null && snapshot !== baseline;
 
   useEffect(() => {
     if (!existing) return;
-    loadedRef.current = false;
     setCustomerId(existing.customer_id);
     const matched = events?.find(
       (ev) => ev.name === existing.event_name && ev.venue === existing.event_venue
@@ -133,18 +157,16 @@ export default function QuotationEditorPage() {
           }))
         : [newLineItem("led_wall")]
     );
-    setDirty(false);
-    loadedRef.current = true;
+    // Take the baseline once the loaded values have rendered (loadTick forces this even when unchanged).
+    captureBaselineRef.current = true;
+    setLoadTick((t) => t + 1);
   }, [existing, events, products]);
 
   useEffect(() => {
-    if (!loadedRef.current) return;
-    setDirty(true);
-  }, [
-    customerId, eventId, addingEvent, eventName, eventVenue, eventStart, eventEnd,
-    installationDays, status, currency, taxRate, advancePayment, discountAmount, contactName, contactEmail,
-    serviceDescription, notes, validUntil, items,
-  ]);
+    if (!captureBaselineRef.current) return;
+    captureBaselineRef.current = false;
+    setBaseline(snapshot);
+  }, [snapshot, loadTick]);
 
   useEffect(() => {
     if (!dirty) {
@@ -168,7 +190,7 @@ export default function QuotationEditorPage() {
     mutationFn: (input: QuotationInput) =>
       isNew ? createQuotation(input) : updateQuotation(id!, input),
     onSuccess: (saved) => {
-      setDirty(false);
+      if (saveSnapshotRef.current !== null) setBaseline(saveSnapshotRef.current);
       queryClient.invalidateQueries({ queryKey: ["quotations"] });
       queryClient.invalidateQueries({ queryKey: ["quotation", saved.id] });
       navigate(`/quotations/${saved.id}`);
@@ -249,6 +271,8 @@ export default function QuotationEditorPage() {
       alert("Please select a customer.");
       return null;
     }
+    // Remember what is being saved so the form counts as clean once the save succeeds.
+    saveSnapshotRef.current = snapshot;
 
     if (addingEvent && eventName.trim()) {
       const alreadyExists = events?.some(
