@@ -122,7 +122,11 @@ export default function QuotationEditorPage() {
   );
   const [baseline, setBaseline] = useState<string | null>(isNew ? snapshot : null);
   const [loadTick, setLoadTick] = useState(0);
-  const captureBaselineRef = useRef(false);
+  // Load counter and the tick at which to take the baseline. The baseline is only taken once the
+  // render carrying that tick has committed, i.e. after the loaded values are in state (even when
+  // the data was already cached at mount and the load effect runs in the very first commit).
+  const loadCountRef = useRef(0);
+  const captureAtTickRef = useRef<number | null>(null);
   const saveSnapshotRef = useRef<string | null>(null);
   const dirty = baseline !== null && snapshot !== baseline;
 
@@ -158,13 +162,14 @@ export default function QuotationEditorPage() {
         : [newLineItem("led_wall")]
     );
     // Take the baseline once the loaded values have rendered (loadTick forces this even when unchanged).
-    captureBaselineRef.current = true;
-    setLoadTick((t) => t + 1);
+    loadCountRef.current += 1;
+    captureAtTickRef.current = loadCountRef.current;
+    setLoadTick(loadCountRef.current);
   }, [existing, events, products]);
 
   useEffect(() => {
-    if (!captureBaselineRef.current) return;
-    captureBaselineRef.current = false;
+    if (captureAtTickRef.current === null || captureAtTickRef.current !== loadTick) return;
+    captureAtTickRef.current = null;
     setBaseline(snapshot);
   }, [snapshot, loadTick]);
 
