@@ -29,6 +29,7 @@ const BUCKET_FOR_STATUS: Record<QuoteStatus, DisplayBucket> = {
   declined: "draft",
   cancelled: "draft",
   expired: "draft",
+  superseded: "draft",
   archived: "draft",
 };
 

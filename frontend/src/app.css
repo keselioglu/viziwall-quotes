@@ -326,6 +326,7 @@ button.danger:hover {
 .status-rejected { background: #fde3e0; color: #c0281a; }
 .status-expired { background: #f3e8d8; color: #9a6a12; }
 .status-archived { background: #ececec; color: #6b6b6b; }
+.status-superseded { background: #ececec; color: #6b6b6b; }
 
 /* --- Schedule --- */
 

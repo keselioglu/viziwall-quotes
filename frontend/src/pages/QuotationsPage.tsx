@@ -17,6 +17,7 @@ const statusColors: Record<string, string> = {
   declined: "status-rejected",
   cancelled: "status-rejected",
   expired: "status-expired",
+  superseded: "status-superseded",
   archived: "status-archived",
 };
 
@@ -30,6 +31,7 @@ const statusLabels: Record<string, string> = {
   declined: "Declined",
   cancelled: "Cancelled",
   expired: "Expired",
+  superseded: "Has a newer version",
   archived: "Archived",
 };
 
@@ -297,6 +299,9 @@ export default function QuotationsPage() {
                   >
                     Duplicate
                   </button>
+                  {q.status !== "archived" && (
+                    <Link to={`/quotations/new?versionOf=${q.id}`}><button>New Version</button></Link>
+                  )}
                   <button
                     className="danger"
                     onClick={() => {

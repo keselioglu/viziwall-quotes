@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import {
   createEvent, createQuotation, createQuotationPdf, deleteQuotationPdf, downloadQuotationPdf, getCustomers,
-  getEvents, getProducts, getQuotation, getQuotationPdfs, updateQuotation,
+  getEvents, getProducts, getQuotation, getQuotationPdfs, getQuotations, updateQuotation,
 } from "../api/endpoints";
-import { setNavGuard } from "../navGuard";
+import { confirmNavigation, setNavGuard } from "../navGuard";
 import { openQuotationView } from "../viewQuotation";
 import type { Product, ProductType, QuoteLineItemInput, QuoteStatus, QuotationInput } from "../types";
 
@@ -60,12 +60,31 @@ export default function QuotationEditorPage() {
   const isNew = !id || id === "new";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  // "New Version" flow: an unsaved new quote pre-filled from this source quotation.
+  const versionOf = isNew ? searchParams.get("versionOf") : null;
 
   const { data: existing } = useQuery({
     queryKey: ["quotation", id],
     queryFn: () => getQuotation(id!),
     enabled: !isNew,
   });
+
+  const { data: versionSource } = useQuery({
+    queryKey: ["quotation", versionOf],
+    queryFn: () => getQuotation(versionOf!),
+    enabled: !!versionOf,
+  });
+
+  // Only needed to link a superseded quote to its newer version.
+  const { data: quotationList } = useQuery({
+    queryKey: ["quotations", false],
+    queryFn: () => getQuotations(false),
+    enabled: existing?.status === "superseded",
+  });
+  const newerVersion = existing
+    ? quotationList?.find((q) => q.previous_version_id === existing.id)
+    : undefined;
 
   const { data: savedPdfs, isLoading: pdfsLoading } = useQuery({
     queryKey: ["quotationPdfs", id],
@@ -131,32 +150,35 @@ export default function QuotationEditorPage() {
   const dirty = baseline !== null && snapshot !== baseline;
 
   useEffect(() => {
-    if (!existing) return;
-    setCustomerId(existing.customer_id);
+    // A new version is filled like a loaded quote, but starts as a draft with no valid-until date.
+    const isVersion = !existing && !!versionSource;
+    const source = existing ?? versionSource;
+    if (!source) return;
+    setCustomerId(source.customer_id);
     const matched = events?.find(
-      (ev) => ev.name === existing.event_name && ev.venue === existing.event_venue
+      (ev) => ev.name === source.event_name && ev.venue === source.event_venue
     );
     setEventId(matched ? matched.id : "");
-    setAddingEvent(!matched && !!existing.event_name);
-    setEventName(existing.event_name || "");
-    setEventVenue(existing.event_venue || "");
-    setEventStart(existing.event_start_date || "");
-    setEventEnd(existing.event_end_date || "");
-    setStatus(existing.status);
-    setCurrency(existing.currency);
-    setTaxRate(existing.tax_rate_percent);
-    setAdvancePayment(existing.advance_payment_percent ?? "");
-    setDiscountAmount(existing.discount_amount ?? "");
-    setContactName(existing.contact_name ?? "Tugberk Keselioglu");
-    setContactEmail(existing.contact_email ?? "tugberk@viziwall.com");
-    setServiceDescription(existing.service_description || "");
-    setNotes(existing.notes || "");
-    setValidUntil(existing.valid_until || "");
+    setAddingEvent(!matched && !!source.event_name);
+    setEventName(source.event_name || "");
+    setEventVenue(source.event_venue || "");
+    setEventStart(source.event_start_date || "");
+    setEventEnd(source.event_end_date || "");
+    setStatus(isVersion ? "draft" : source.status);
+    setCurrency(source.currency);
+    setTaxRate(source.tax_rate_percent);
+    setAdvancePayment(source.advance_payment_percent ?? "");
+    setDiscountAmount(source.discount_amount ?? "");
+    setContactName(source.contact_name ?? "Tugberk Keselioglu");
+    setContactEmail(source.contact_email ?? "tugberk@viziwall.com");
+    setServiceDescription(source.service_description || "");
+    setNotes(source.notes || "");
+    setValidUntil(isVersion ? "" : source.valid_until || "");
     setItems(
-      existing.line_items.length
-        ? existing.line_items.map((li) => ({
+      source.line_items.length
+        ? source.line_items.map((li) => ({
             ...li,
-            key: li.id,
+            key: isVersion ? crypto.randomUUID() : li.id,
             category: products?.find((p) => p.id === li.product_id)?.product_type ?? "led_wall",
           }))
         : [newLineItem("led_wall")]
@@ -165,7 +187,7 @@ export default function QuotationEditorPage() {
     loadCountRef.current += 1;
     captureAtTickRef.current = loadCountRef.current;
     setLoadTick(loadCountRef.current);
-  }, [existing, events, products]);
+  }, [existing, versionSource, events, products]);
 
   useEffect(() => {
     if (captureAtTickRef.current === null || captureAtTickRef.current !== loadTick) return;
@@ -198,6 +220,8 @@ export default function QuotationEditorPage() {
       if (saveSnapshotRef.current !== null) setBaseline(saveSnapshotRef.current);
       queryClient.invalidateQueries({ queryKey: ["quotations"] });
       queryClient.invalidateQueries({ queryKey: ["quotation", saved.id] });
+      // The source of a new version is now marked superseded by the backend.
+      if (isNew && versionOf) queryClient.invalidateQueries({ queryKey: ["quotation", versionOf] });
       navigate(`/quotations/${saved.id}`);
     },
   });
@@ -304,7 +328,7 @@ export default function QuotationEditorPage() {
       event_venue: eventVenue || null,
       event_start_date: eventStart || null,
       event_end_date: eventEnd || null,
-      event_dates_text: existing?.event_dates_text ?? null,
+      event_dates_text: (existing ?? versionSource)?.event_dates_text ?? null,
       installation_days: parseInt(installationDays, 10) || 2,
       status,
       currency,
@@ -318,6 +342,7 @@ export default function QuotationEditorPage() {
       quotation_date_text: existing?.quotation_date_text ?? null,
       contact_name: contactName.trim() || null,
       contact_email: contactEmail.trim() || null,
+      ...(isNew && versionOf ? { previous_version_id: versionOf } : {}),
       line_items: items
         .filter((it) => it.description.trim() || it.product_id || parseFloat(it.unit_price) !== 0)
         .map((it, idx) => ({
@@ -334,6 +359,11 @@ export default function QuotationEditorPage() {
     const input = await buildInput();
     if (!input) return;
     saveMutation.mutate(input);
+  }
+
+  function handleNewVersion() {
+    if (!id || !confirmNavigation()) return;
+    navigate(`/quotations/new?versionOf=${id}`);
   }
 
   async function handleView() {
@@ -396,7 +426,13 @@ export default function QuotationEditorPage() {
   return (
     <div>
       <div className="page-header">
-        <h1>{isNew ? "New Quotation" : existing?.quote_number || "Quotation"}</h1>
+        <h1>
+          {isNew
+            ? versionOf
+              ? `New version of ${versionSource?.quote_number ?? "..."}`
+              : "New Quotation"
+            : existing?.quote_number || "Quotation"}
+        </h1>
         <div className="header-actions">
           <button onClick={handleView} disabled={saveMutation.isPending}>
             {isNew ? "Save & View" : "View"}
@@ -409,8 +445,22 @@ export default function QuotationEditorPage() {
               {createPdfMutation.isPending ? "Generating..." : "Save PDF"}
             </button>
           )}
+          {!isNew && existing && existing.status !== "archived" && (
+            <button onClick={handleNewVersion} disabled={saveMutation.isPending}>
+              New Version
+            </button>
+          )}
         </div>
       </div>
+      {existing?.status === "superseded" && (
+        <p className="muted">
+          This quotation has a newer version
+          {newerVersion && (
+            <>: <Link to={`/quotations/${newerVersion.id}`}>{newerVersion.quote_number}</Link></>
+          )}
+          .
+        </p>
+      )}
       {viewError && <p className="form-error">{viewError}</p>}
       {saveMutation.isError && <p className="form-error">Failed to save quotation.</p>}
       {pdfError && <p className="form-error">{pdfError}</p>}
@@ -437,6 +487,7 @@ export default function QuotationEditorPage() {
             <option value="declined">Declined</option>
             <option value="cancelled">Cancelled</option>
             <option value="expired">Expired</option>
+            <option value="superseded">Has a newer version</option>
             <option value="archived">Archived</option>
           </select>
         </label>

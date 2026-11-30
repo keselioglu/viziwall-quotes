@@ -9,6 +9,7 @@ export type QuoteStatus =
   | "declined"
   | "cancelled"
   | "expired"
+  | "superseded"
   | "archived";
 
 export interface Customer {
@@ -69,6 +70,7 @@ export type QuoteLineItemInput = Omit<QuoteLineItem, "id" | "line_total" | "prod
 export interface Quotation {
   id: string;
   quote_number: string;
+  previous_version_id: string | null;
   customer_id: string;
   event_name: string | null;
   event_venue: string | null;
@@ -101,6 +103,7 @@ export interface Quotation {
 export interface QuotationListItem {
   id: string;
   quote_number: string;
+  previous_version_id: string | null;
   status: QuoteStatus;
   event_name: string | null;
   event_venue: string | null;
@@ -132,6 +135,8 @@ export interface QuotationInput {
   quotation_date_text: string | null;
   contact_name: string | null;
   contact_email: string | null;
+  // Set when creating a new version of that quotation (backend numbers it <base>-V<n>).
+  previous_version_id?: string | null;
   line_items: QuoteLineItemInput[];
 }
 
