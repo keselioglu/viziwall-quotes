@@ -21,6 +21,12 @@ export interface Customer {
   phone: string | null;
   address: string | null;
   country: string | null;
+  invoice_address: string | null;
+  vat_number: string | null;
+  company_reg_number: string | null;
+  contact2_name: string | null;
+  contact2_email: string | null;
+  contact2_phone: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;

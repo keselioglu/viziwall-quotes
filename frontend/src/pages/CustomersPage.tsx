@@ -7,6 +7,8 @@ import type { Customer, CustomerInput } from "../types";
 
 const emptyForm: Partial<CustomerInput> = {
   company_name: "", contact_name: "", email: "", phone: "", address: "", country: "", notes: "",
+  invoice_address: "", vat_number: "", company_reg_number: "",
+  contact2_name: "", contact2_email: "", contact2_phone: "",
 };
 
 export default function CustomersPage() {
@@ -181,6 +183,39 @@ function CustomerFormModal({
           Address
           <textarea value={form.address || ""} onChange={(e) => set("address", e.target.value)} />
         </label>
+
+        <h3 className="section-title">Invoice Details</h3>
+        <label>
+          Invoice Address
+          <textarea value={form.invoice_address || ""} onChange={(e) => set("invoice_address", e.target.value)} />
+        </label>
+        <div className="form-row">
+          <label>
+            VAT Number
+            <input value={form.vat_number || ""} onChange={(e) => set("vat_number", e.target.value)} />
+          </label>
+          <label>
+            Company ID
+            <input value={form.company_reg_number || ""} onChange={(e) => set("company_reg_number", e.target.value)} />
+          </label>
+        </div>
+
+        <h3 className="section-title">Second Contact</h3>
+        <label>
+          Name
+          <input value={form.contact2_name || ""} onChange={(e) => set("contact2_name", e.target.value)} />
+        </label>
+        <div className="form-row">
+          <label>
+            Email
+            <input type="email" value={form.contact2_email || ""} onChange={(e) => set("contact2_email", e.target.value)} />
+          </label>
+          <label>
+            Phone
+            <input value={form.contact2_phone || ""} onChange={(e) => set("contact2_phone", e.target.value)} />
+          </label>
+        </div>
+
         <label>
           Notes
           <textarea value={form.notes || ""} onChange={(e) => set("notes", e.target.value)} />

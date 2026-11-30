@@ -531,6 +531,10 @@ button.danger:hover {
   font-size: 18px;
 }
 
+.modal-card .section-title {
+  margin: 8px 0 0;
+}
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;

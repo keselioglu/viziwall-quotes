@@ -14,7 +14,7 @@ def list_customers(search: str | None = None, db: Session = Depends(get_db)):
     query = db.query(Customer)
     if search:
         like = f"%{search}%"
-        query = query.filter(Customer.company_name.ilike(like) | Customer.contact_name.ilike(like) | Customer.email.ilike(like))
+        query = query.filter(Customer.company_name.ilike(like) | Customer.contact_name.ilike(like) | Customer.email.ilike(like) | Customer.contact2_name.ilike(like))
     return query.order_by(Customer.company_name).all()
 
 

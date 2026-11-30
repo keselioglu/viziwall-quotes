@@ -38,6 +38,12 @@ class CustomerBase(BaseModel):
     phone: Optional[str] = None
     address: Optional[str] = None
     country: Optional[str] = None
+    invoice_address: Optional[str] = None
+    vat_number: Optional[str] = None
+    company_reg_number: Optional[str] = None
+    contact2_name: Optional[str] = None
+    contact2_email: Optional[str] = None  # plain str: the form sends '' when empty
+    contact2_phone: Optional[str] = None
     notes: Optional[str] = None
 
 
