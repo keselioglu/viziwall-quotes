@@ -145,6 +145,9 @@ export default function ProjectDetailPage() {
     queryClient.invalidateQueries({ queryKey: ["projects"] });
     queryClient.invalidateQueries({ queryKey: ["projects", id] });
     queryClient.invalidateQueries({ queryKey: ["quotationPdfs", id] });
+    // Saving a PDF can move the quotation from draft to waiting.
+    queryClient.invalidateQueries({ queryKey: ["quotations"] });
+    queryClient.invalidateQueries({ queryKey: ["quotation", id] });
   }
 
   const uploadMutation = useMutation({

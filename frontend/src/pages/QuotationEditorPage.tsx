@@ -6,6 +6,7 @@ import {
   createEvent, createQuotation, createQuotationPdf, deleteQuotationPdf, downloadQuotationPdf, getCustomers,
   getEvents, getProducts, getQuotation, getQuotationPdfs, getQuotations, updateQuotation,
 } from "../api/endpoints";
+import ApprovalProofModal from "../components/ApprovalProofModal";
 import { confirmNavigation, setNavGuard } from "../navGuard";
 import { openQuotationView } from "../viewQuotation";
 import type { Product, ProductType, QuoteLineItemInput, QuoteStatus, QuotationInput } from "../types";
@@ -149,11 +150,19 @@ export default function QuotationEditorPage() {
   const saveSnapshotRef = useRef<string | null>(null);
   const dirty = baseline !== null && snapshot !== baseline;
 
+  const [approving, setApproving] = useState(false);
+  // Set after a successful approval so the refetched quotation doesn't wipe unsaved form edits.
+  const keepFormOnApprovedRef = useRef(false);
+
   useEffect(() => {
     // A new version is filled like a loaded quote, but starts as a draft with no valid-until date.
     const isVersion = !existing && !!versionSource;
     const source = existing ?? versionSource;
     if (!source) return;
+    if (existing && keepFormOnApprovedRef.current && existing.status === "approved") {
+      keepFormOnApprovedRef.current = false;
+      return;
+    }
     setCustomerId(source.customer_id);
     const matched = events?.find(
       (ev) => ev.name === source.event_name && ev.venue === source.event_venue
@@ -229,7 +238,12 @@ export default function QuotationEditorPage() {
 
   const createPdfMutation = useMutation({
     mutationFn: () => createQuotationPdf(id!),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["quotationPdfs", id] }),
+    onSuccess: () => {
+      // Saving a PDF moves a draft quotation to waiting on the server, so reload the quotation too.
+      queryClient.invalidateQueries({ queryKey: ["quotationPdfs", id] });
+      queryClient.invalidateQueries({ queryKey: ["quotation", id] });
+      queryClient.invalidateQueries({ queryKey: ["quotations"] });
+    },
   });
 
   const deletePdfMutation = useMutation({
@@ -356,6 +370,27 @@ export default function QuotationEditorPage() {
     };
   }
 
+  function handleStatusChange(newStatus: QuoteStatus) {
+    // Approving needs a proof file: it goes through the modal (POST /approve), never through Save (PUT).
+    if (newStatus === "approved" && !isNew && existing?.status !== "approved") {
+      setApproving(true);
+      return;
+    }
+    setStatus(newStatus);
+  }
+
+  function handleApproved() {
+    setApproving(false);
+    keepFormOnApprovedRef.current = true;
+    setStatus("approved");
+    // The status is already saved by POST /approve, so it must not count as an unsaved change.
+    setBaseline((prev) => (prev === null ? prev : JSON.stringify({ ...JSON.parse(prev), status: "approved" })));
+    queryClient.invalidateQueries({ queryKey: ["quotation", id] });
+    queryClient.invalidateQueries({ queryKey: ["quotations"] });
+    queryClient.invalidateQueries({ queryKey: ["quotationPdfs", id] });
+    queryClient.invalidateQueries({ queryKey: ["projects"] });
+  }
+
   async function handleSave() {
     const input = await buildInput();
     if (!input) return;
@@ -478,13 +513,15 @@ export default function QuotationEditorPage() {
         </label>
         <label>
           Status
-          <select value={status} onChange={(e) => setStatus(e.target.value as QuoteStatus)}>
+          <select value={status} onChange={(e) => handleStatusChange(e.target.value as QuoteStatus)}>
             <option value="draft">Draft</option>
             <option value="sent">Sent</option>
             <option value="follow_up_sent">Follow up sent</option>
             <option value="new_version_sent">Active</option>
             <option value="waiting">Waiting</option>
-            <option value="approved">Approved</option>
+            <option value="approved" disabled={isNew} title={isNew ? "Save the quotation first" : undefined}>
+              Approved
+            </option>
             <option value="declined">Declined</option>
             <option value="cancelled">Cancelled</option>
             <option value="expired">Expired</option>
@@ -731,6 +768,15 @@ export default function QuotationEditorPage() {
             </tbody>
           </table>
         </>
+      )}
+
+      {approving && id && (
+        <ApprovalProofModal
+          quotationId={id}
+          quoteNumber={existing?.quote_number ?? ""}
+          onCancel={() => setApproving(false)}
+          onApproved={handleApproved}
+        />
       )}
     </div>
   );
