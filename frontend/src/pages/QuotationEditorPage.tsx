@@ -164,6 +164,7 @@ export default function QuotationEditorPage() {
     setEventVenue(source.event_venue || "");
     setEventStart(source.event_start_date || "");
     setEventEnd(source.event_end_date || "");
+    setInstallationDays(String(source.installation_days ?? 2));
     setStatus(isVersion ? "draft" : source.status);
     setCurrency(source.currency);
     setTaxRate(source.tax_rate_percent);
