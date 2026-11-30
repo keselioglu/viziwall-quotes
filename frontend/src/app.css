@@ -206,6 +206,13 @@ button.danger:hover {
   color: #444;
 }
 
+.section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 /* --- Tables --- */
 
 .search-box {

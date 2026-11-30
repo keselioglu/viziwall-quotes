@@ -1,4 +1,11 @@
-export type ProductType = "led_wall" | "displays" | "audio" | "it_equipment" | "services";
+export type ProductType = string;
+
+export interface ProductTypeOption {
+  key: string;
+  label: string;
+  sort_order: number;
+  product_count: number;
+}
 export type QuoteStatus =
   | "draft"
   | "sent"

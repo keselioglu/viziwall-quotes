@@ -1,6 +1,6 @@
 import { api } from "./client";
 import type {
-  Customer, CustomerInput, Event, EventInput, Product, ProductInput, Quotation, QuotationInput,
+  Customer, CustomerInput, Event, EventInput, Product, ProductInput, ProductTypeOption, Quotation, QuotationInput,
   QuotationListItem, QuotationPdf, ProjectDetail, ProjectDocType, ProjectDocument, ProjectSummary,
 } from "../types";
 
@@ -42,6 +42,17 @@ export const updateProduct = (id: string, input: Partial<ProductInput>) =>
   api.put<Product>(`/products/${id}`, input).then((r) => r.data);
 
 export const deleteProduct = (id: string) => api.delete(`/products/${id}`);
+
+// --- Product types ---
+
+export const getProductTypes = () =>
+  api.get<ProductTypeOption[]>("/product-types").then((r) => r.data);
+
+export const createProductType = (label: string) =>
+  api.post<ProductTypeOption>("/product-types", { label }).then((r) => r.data);
+
+export const deleteProductType = (key: string) =>
+  api.delete(`/product-types/${encodeURIComponent(key)}`);
 
 // --- Events ---
 

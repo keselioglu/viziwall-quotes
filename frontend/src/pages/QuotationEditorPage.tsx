@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import {
   createEvent, createQuotation, createQuotationPdf, deleteQuotationPdf, downloadQuotationPdf, getCustomers,
-  getEvents, getProducts, getQuotation, getQuotationPdfs, getQuotations, updateQuotation,
+  getEvents, getProducts, getProductTypes, getQuotation, getQuotationPdfs, getQuotations, updateQuotation,
 } from "../api/endpoints";
 import ApprovalProofModal from "../components/ApprovalProofModal";
 import { confirmNavigation, setNavGuard } from "../navGuard";
@@ -13,13 +13,8 @@ import type { Product, ProductType, QuoteLineItemInput, QuoteStatus, QuotationIn
 
 const ADD_NEW_EVENT = "__add_new_event__";
 
-const CATEGORIES: { type: ProductType; label: string }[] = [
-  { type: "led_wall", label: "LED Wall Panels & Accessories" },
-  { type: "displays", label: "TVs & Touch Screen Displays" },
-  { type: "audio", label: "Audio" },
-  { type: "it_equipment", label: "Laptops & Tablets" },
-  { type: "services", label: "Services" },
-];
+// Used as the default line-item category until the product types have loaded.
+const FALLBACK_CATEGORY: ProductType = "led_wall";
 
 interface DraftLineItem extends QuoteLineItemInput {
   key: string;
@@ -96,6 +91,17 @@ export default function QuotationEditorPage() {
   const { data: customers } = useQuery({ queryKey: ["customers"], queryFn: () => getCustomers() });
   const { data: products } = useQuery({ queryKey: ["products"], queryFn: () => getProducts() });
   const { data: events } = useQuery({ queryKey: ["events"], queryFn: () => getEvents() });
+  const { data: productTypes } = useQuery({ queryKey: ["product-types"], queryFn: () => getProductTypes() });
+  const categories = useMemo(
+    () => (productTypes ?? []).map((t) => ({ type: t.key, label: t.label })),
+    [productTypes]
+  );
+  const defaultCategory: ProductType = productTypes?.[0]?.key ?? FALLBACK_CATEGORY;
+  // Read by the load effect without making product types a dependency (that would reset edited items).
+  const defaultCategoryRef = useRef(defaultCategory);
+  useEffect(() => {
+    defaultCategoryRef.current = defaultCategory;
+  }, [defaultCategory]);
 
   const [customerId, setCustomerId] = useState("");
   const [eventId, setEventId] = useState("");
@@ -115,7 +121,7 @@ export default function QuotationEditorPage() {
   const [serviceDescription, setServiceDescription] = useState("");
   const [notes, setNotes] = useState("");
   const [validUntil, setValidUntil] = useState("");
-  const [items, setItems] = useState<DraftLineItem[]>([newLineItem("led_wall")]);
+  const [items, setItems] = useState<DraftLineItem[]>([newLineItem(FALLBACK_CATEGORY)]);
   const [viewError, setViewError] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   // Unsaved-changes tracking: compare the editable form against a baseline taken after load/save.
@@ -189,9 +195,9 @@ export default function QuotationEditorPage() {
         ? source.line_items.map((li) => ({
             ...li,
             key: isVersion ? crypto.randomUUID() : li.id,
-            category: products?.find((p) => p.id === li.product_id)?.product_type ?? "led_wall",
+            category: products?.find((p) => p.id === li.product_id)?.product_type ?? defaultCategoryRef.current,
           }))
-        : [newLineItem("led_wall")]
+        : [newLineItem(defaultCategoryRef.current)]
     );
     // Take the baseline once the loaded values have rendered (loadTick forces this even when unchanged).
     loadCountRef.current += 1;
@@ -631,7 +637,7 @@ export default function QuotationEditorPage() {
       </div>
 
       <h2 className="section-title">Line Items</h2>
-      {CATEGORIES.map(({ type: category, label }) => {
+      {categories.map(({ type: category, label }) => {
         const categoryItems = items.filter((it) => it.category === category);
         const categoryProducts = products?.filter((p) => p.product_type === category) ?? [];
         return (
