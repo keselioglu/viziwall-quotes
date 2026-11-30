@@ -213,7 +213,12 @@ export default function QuotationEditorPage() {
 
   const createPdfMutation = useMutation({
     mutationFn: () => createQuotationPdf(id!),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["quotationPdfs", id] }),
+    onSuccess: () => {
+      // Saving a PDF moves a draft quotation to waiting on the server, so reload the quotation too.
+      queryClient.invalidateQueries({ queryKey: ["quotationPdfs", id] });
+      queryClient.invalidateQueries({ queryKey: ["quotation", id] });
+      queryClient.invalidateQueries({ queryKey: ["quotations"] });
+    },
   });
 
   const deletePdfMutation = useMutation({

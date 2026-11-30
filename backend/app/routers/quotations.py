@@ -231,6 +231,7 @@ def _ensure_quotation_exists(db: Session, quotation_id: str) -> None:
 
 def _save_pdf_snapshot(db: Session, quotation_id: str, user_id: Optional[str]) -> QuotationPdf:
     """Render the quotation and store it as a new QuotationPdf (committed).
+    A draft quotation moves to waiting in the same commit; other statuses are left unchanged.
     Raises 404 if the quotation is missing; render errors (ImportError/OSError, ...) propagate."""
     quotation = _with_relations(db.query(Quotation)).filter(Quotation.id == quotation_id).first()
     if not quotation:
@@ -250,6 +251,8 @@ def _save_pdf_snapshot(db: Session, quotation_id: str, user_id: Optional[str]) -
         created_by_id=user_id,
     )
     db.add(pdf)
+    if quotation.status == QuoteStatus.draft:
+        quotation.status = QuoteStatus.waiting  # saving a PDF means the quote is out for a decision
     db.commit()
     return pdf
 
