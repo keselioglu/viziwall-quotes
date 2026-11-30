@@ -124,3 +124,14 @@ export const downloadProjectDocument = (id: string, docId: string, filename: str
 
 export const deleteProjectDocument = (id: string, docId: string) =>
   api.delete(`/projects/${id}/documents/${docId}`);
+
+// File types the backend accepts for approval proofs and project documents (backend/app/project_files.py).
+export const PROJECT_FILE_ACCEPT = ".pdf,.png,.jpg,.jpeg,.gif,.webp,.heic,.eml,.msg,.txt,.doc,.docx";
+
+// Multipart body: axios sets the Content-Type (with boundary) itself for FormData.
+export function approveQuotation(id: string, file: File, note?: string) {
+  const form = new FormData();
+  form.set("file", file);
+  if (note && note.trim()) form.set("note", note.trim());
+  return api.post<Quotation>(`/quotations/${id}/approve`, form).then((r) => r.data);
+}

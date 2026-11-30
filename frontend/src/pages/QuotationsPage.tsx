@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   archiveQuotation, createQuotation, getQuotation, getQuotations, updateQuotation,
 } from "../api/endpoints";
+import ApprovalProofModal from "../components/ApprovalProofModal";
 import { openQuotationView } from "../viewQuotation";
 import type { QuotationInput, QuoteStatus } from "../types";
 
@@ -58,6 +59,7 @@ export default function QuotationsPage() {
   const [customerFilter, setCustomerFilter] = useState("");
   const [eventFilter, setEventFilter] = useState("");
   const statusMenuRef = useRef<HTMLDivElement>(null);
+  const [approving, setApproving] = useState<{ id: string; quoteNumber: string } | null>(null);
 
   const { data: quotations, isLoading, error } = useQuery({
     queryKey: ["quotations", false],
@@ -163,6 +165,11 @@ export default function QuotationsPage() {
   }, [quotations, search, statusFilter, customerFilter, eventFilter]);
 
   function handleStatusChange(id: string, quoteNumber: string, newStatus: QuoteStatus) {
+    // Approving needs a proof file, so it goes through the modal (POST /approve), never PUT.
+    if (newStatus === "approved") {
+      setApproving({ id, quoteNumber });
+      return;
+    }
     if (confirm(`Change status of ${quoteNumber} to "${statusLabels[newStatus]}"?`)) {
       statusChangeMutation.mutate({ id, status: newStatus });
     }
@@ -313,6 +320,19 @@ export default function QuotationsPage() {
             )}
           </tbody>
         </table>
+      )}
+
+      {approving && (
+        <ApprovalProofModal
+          quotationId={approving.id}
+          quoteNumber={approving.quoteNumber}
+          onCancel={() => setApproving(null)}
+          onApproved={() => {
+            setApproving(null);
+            queryClient.invalidateQueries({ queryKey: ["quotations"] });
+            queryClient.invalidateQueries({ queryKey: ["projects"] });
+          }}
+        />
       )}
     </div>
   );
