@@ -1,10 +1,10 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, computed_field
 
-from app.models import ProductType, QuoteStatus
+from app.models import ProductType, ProjectDocType, QuoteStatus
 
 
 # --- Auth ---
@@ -297,3 +297,49 @@ class QuotationPdfOut(BaseModel):
     size_bytes: int
     created_at: datetime
     created_by: Optional[UserOut] = None
+
+
+# --- Approved projects ---
+
+class ProjectDocumentOut(BaseModel):
+    """Metadata of a project document. The file bytes are only served by the download endpoint."""
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    quotation_id: str
+    doc_type: ProjectDocType
+    filename: str
+    content_type: Optional[str] = None
+    size_bytes: int
+    note: Optional[str] = None
+    created_at: datetime
+    created_by: Optional[UserOut] = None
+
+
+class ProjectStepOut(BaseModel):
+    key: str
+    label: str
+    state: Literal["done", "missing", "not_required"]
+    count: int
+
+
+class ProjectSummaryOut(BaseModel):
+    id: str  # the quotation id
+    quote_number: str
+    status: QuoteStatus
+    customer: Optional[str] = None  # customer company_name
+    event_name: Optional[str] = None
+    event_start_date: Optional[date] = None
+    event_end_date: Optional[date] = None
+    total: Decimal
+    currency: str
+    advance_payment_percent: Optional[Decimal] = None
+    approved_at: Optional[datetime] = None  # created_at of the earliest approval proof
+    steps: list[ProjectStepOut]
+    done_count: int
+    required_count: int
+    is_done: bool
+
+
+class ProjectDetailOut(ProjectSummaryOut):
+    documents: list[ProjectDocumentOut] = []
+    pdfs: list[QuotationPdfOut] = []

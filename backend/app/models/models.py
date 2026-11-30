@@ -36,6 +36,16 @@ class QuoteStatus(str, enum.Enum):
     archived = "archived"
 
 
+class ProjectDocType(str, enum.Enum):
+    """Kinds of documents attached to an approved quotation (project).
+    Stored as a plain string in project_documents.doc_type; this enum is only used for validation."""
+    approval_proof = "approval_proof"
+    advance_invoice = "advance_invoice"
+    advance_payment_proof = "advance_payment_proof"
+    final_invoice = "final_invoice"
+    final_payment_proof = "final_payment_proof"
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -137,6 +147,8 @@ class Quotation(Base):
     line_items = relationship("QuoteLineItem", back_populates="quotation", cascade="all, delete-orphan", order_by="QuoteLineItem.sort_order")
     # Saved PDF snapshots. Never eager-loaded with quotations (the content column holds the bytes).
     pdfs = relationship("QuotationPdf", cascade="all, delete-orphan", order_by="QuotationPdf.created_at.desc()", lazy="select")
+    # Project documents (approval proof, invoices, payment proofs). Never eager-loaded (content holds the bytes).
+    project_documents = relationship("ProjectDocument", cascade="all, delete-orphan", order_by="ProjectDocument.created_at.desc()", lazy="select")
 
     @property
     def subtotal(self):
@@ -222,6 +234,24 @@ class QuotationPdf(Base):
     filename = Column(String, nullable=False)
     content = Column(LargeBinary, nullable=False)
     size_bytes = Column(Integer, nullable=False)
+    created_by_id = Column(String(36), ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    created_by = relationship("User")
+
+
+class ProjectDocument(Base):
+    """A file attached to a quotation's project (approval proof, invoice, payment proof, ...)."""
+    __tablename__ = "project_documents"
+
+    id = Column(String(36), primary_key=True, default=gen_uuid)
+    quotation_id = Column(String(36), ForeignKey("quotations.id"), nullable=False, index=True)
+    doc_type = Column(String(32), nullable=False)  # a ProjectDocType value; plain string, not a DB enum
+    filename = Column(String, nullable=False)
+    content_type = Column(String, nullable=True)
+    content = Column(LargeBinary, nullable=False)
+    size_bytes = Column(Integer, nullable=False)
+    note = Column(Text, nullable=True)
     created_by_id = Column(String(36), ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

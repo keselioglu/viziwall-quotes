@@ -1,15 +1,23 @@
-from fastapi import APIRouter, Depends, HTTPException
+import logging
+from typing import Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.orm import Session, joinedload, load_only
 
 from app.auth import get_current_user
 from app.database import get_db
-from app.models import Quotation, QuotationPdf, QuoteLineItem, QuoteStatus, User
+from app.models import ProjectDocType, ProjectDocument, Quotation, QuotationPdf, QuoteLineItem, QuoteStatus, User
 from app.pdf import render_quotation_html, render_quotation_pdf
+from app.project_files import read_validated_upload
 from app.quote_numbering import generate_quote_number
 from app.schemas.schemas import (
     QuotationCreate, QuotationListOut, QuotationOut, QuotationPdfOut, QuotationUpdate,
 )
+
+logger = logging.getLogger(__name__)
+
+APPROVAL_REQUIRES_PROOF = "Approving a quotation requires an approval proof; use POST /quotations/{id}/approve"
 
 router = APIRouter(prefix="/quotations", tags=["quotations"], dependencies=[Depends(get_current_user)])
 
@@ -36,6 +44,9 @@ def create_quotation(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if quotation_in.status == QuoteStatus.approved:
+        raise HTTPException(status_code=409, detail=APPROVAL_REQUIRES_PROOF)
+
     data = quotation_in.model_dump(exclude={"line_items", "quote_number"})
     quote_number = quotation_in.quote_number or generate_quote_number(db)
     quotation = Quotation(**data, quote_number=quote_number, created_by_id=current_user.id)
@@ -65,6 +76,8 @@ def update_quotation(quotation_id: str, quotation_in: QuotationUpdate, db: Sessi
         raise HTTPException(status_code=404, detail="Quotation not found")
 
     update_data = quotation_in.model_dump(exclude_unset=True, exclude={"line_items"})
+    if update_data.get("status") == QuoteStatus.approved and quotation.status != QuoteStatus.approved:
+        raise HTTPException(status_code=409, detail=APPROVAL_REQUIRES_PROOF)
     for field, value in update_data.items():
         setattr(quotation, field, value)
 
@@ -99,6 +112,48 @@ def restore_quotation(quotation_id: str, db: Session = Depends(get_db)):
     if quotation.status == QuoteStatus.archived:
         quotation.status = QuoteStatus.draft
     db.commit()
+    return _with_relations(db.query(Quotation)).filter(Quotation.id == quotation_id).first()
+
+
+@router.post("/{quotation_id}/approve", response_model=QuotationOut)
+def approve_quotation(
+    quotation_id: str,
+    file: UploadFile = File(...),
+    note: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Set status=approved, storing the approval proof (signed offer, email, screenshot, ...) in the same commit."""
+    quotation = db.get(Quotation, quotation_id)
+    if not quotation:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+    if quotation.status == QuoteStatus.approved:
+        raise HTTPException(status_code=409, detail="Quotation is already approved")
+
+    upload = read_validated_upload(file)
+    db.add(ProjectDocument(
+        quotation_id=quotation_id,
+        doc_type=ProjectDocType.approval_proof.value,
+        filename=upload.filename,
+        content_type=upload.content_type,
+        content=upload.content,
+        size_bytes=len(upload.content),
+        note=note or None,
+        created_by_id=current_user.id,
+    ))
+    quotation.status = QuoteStatus.approved
+    db.commit()
+
+    # Best effort: keep a PDF snapshot of the approved quotation. A render failure (e.g. WeasyPrint
+    # missing on a dev machine) must never undo or fail the approval.
+    try:
+        has_pdf = db.query(QuotationPdf.id).filter(QuotationPdf.quotation_id == quotation_id).first()
+        if not has_pdf:
+            _save_pdf_snapshot(db, quotation_id, current_user.id)
+    except Exception:
+        db.rollback()
+        logger.exception("Could not save a PDF snapshot for approved quotation %s", quotation_id)
+
     return _with_relations(db.query(Quotation)).filter(Quotation.id == quotation_id).first()
 
 
@@ -148,22 +203,15 @@ def _ensure_quotation_exists(db: Session, quotation_id: str) -> None:
         raise HTTPException(status_code=404, detail="Quotation not found")
 
 
-@router.post("/{quotation_id}/pdfs", response_model=QuotationPdfOut, status_code=201)
-def create_quotation_pdf(
-    quotation_id: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
+def _save_pdf_snapshot(db: Session, quotation_id: str, user_id: Optional[str]) -> QuotationPdf:
+    """Render the quotation and store it as a new QuotationPdf (committed).
+    Raises 404 if the quotation is missing; render errors (ImportError/OSError, ...) propagate."""
     quotation = _with_relations(db.query(Quotation)).filter(Quotation.id == quotation_id).first()
     if not quotation:
         raise HTTPException(status_code=404, detail="Quotation not found")
 
     quotation_out = QuotationOut.model_validate(quotation)
-    try:
-        pdf_bytes = render_quotation_pdf(quotation_out)
-    except (ImportError, OSError):
-        # WeasyPrint or its native GTK/Pango libs are missing (e.g. on a Windows dev machine).
-        raise HTTPException(status_code=503, detail="PDF generation is not available on this server")
+    pdf_bytes = render_quotation_pdf(quotation_out)
 
     existing = db.query(QuotationPdf.id).filter(QuotationPdf.quotation_id == quotation_id).count()
     filename = f"{quotation.quote_number}.pdf" if existing == 0 else f"{quotation.quote_number}-v{existing + 1}.pdf"
@@ -173,10 +221,24 @@ def create_quotation_pdf(
         filename=filename,
         content=pdf_bytes,
         size_bytes=len(pdf_bytes),
-        created_by_id=current_user.id,
+        created_by_id=user_id,
     )
     db.add(pdf)
     db.commit()
+    return pdf
+
+
+@router.post("/{quotation_id}/pdfs", response_model=QuotationPdfOut, status_code=201)
+def create_quotation_pdf(
+    quotation_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        pdf = _save_pdf_snapshot(db, quotation_id, current_user.id)
+    except (ImportError, OSError):
+        # WeasyPrint or its native GTK/Pango libs are missing (e.g. on a Windows dev machine).
+        raise HTTPException(status_code=503, detail="PDF generation is not available on this server")
     return _pdf_metadata_query(db).filter(QuotationPdf.id == pdf.id).first()
 
 

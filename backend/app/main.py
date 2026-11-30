@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Quotation
 from app.pdf import render_quotation_html
-from app.routers import auth_router, customers, events, products, quotations
+from app.routers import auth_router, customers, events, products, projects, quotations
 from app.routers.quotations import _with_relations
 from app.schemas.schemas import QuotationOut
 
@@ -25,6 +25,7 @@ app.include_router(customers.router, prefix="/api")
 app.include_router(events.router, prefix="/api")
 app.include_router(products.router, prefix="/api")
 app.include_router(quotations.router, prefix="/api")
+app.include_router(projects.router, prefix="/api")
 
 
 @app.get("/health")
