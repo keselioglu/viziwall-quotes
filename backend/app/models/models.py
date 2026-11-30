@@ -161,6 +161,13 @@ class Quotation(Base):
     # The quotation this one is a new version of (see quote_numbering.generate_version_number).
     previous_version_id = Column(String(36), ForeignKey("quotations.id"), nullable=True, index=True)
 
+    # Project (approved quotation) bookkeeping, edited by hand on the Projects page.
+    # project_year is a manual year label the owner picks; it is NOT derived from the event or
+    # created dates. Defaulted to the current year when the quotation is approved.
+    project_year = Column(Integer, nullable=True)
+    # Amount still to be paid by the customer; NULL or 0 means fully paid.
+    remaining_payment_amount = Column(Numeric(10, 2), nullable=True)
+
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 

@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, computed_field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field
 
 from app.models import ProjectDocType, QuoteStatus
 
@@ -181,6 +181,8 @@ class QuotationBase(BaseModel):
     quotation_date_text: Optional[str] = None
     contact_name: Optional[str] = None
     contact_email: Optional[str] = None
+    project_year: Optional[int] = None
+    remaining_payment_amount: Optional[Decimal] = None
 
 
 class QuotationCreate(QuotationBase):
@@ -211,6 +213,8 @@ class QuotationUpdate(BaseModel):
     quotation_date_text: Optional[str] = None
     contact_name: Optional[str] = None
     contact_email: Optional[str] = None
+    project_year: Optional[int] = None
+    remaining_payment_amount: Optional[Decimal] = None
     line_items: Optional[list[QuoteLineItemCreate]] = None
 
 
@@ -357,6 +361,8 @@ class ProjectSummaryOut(BaseModel):
     total: Decimal
     currency: str
     advance_payment_percent: Optional[Decimal] = None
+    project_year: Optional[int] = None  # manual year label, not derived from dates
+    remaining_payment_amount: Optional[Decimal] = None  # NULL or 0 means fully paid
     approved_at: Optional[datetime] = None  # created_at of the earliest approval proof
     steps: list[ProjectStepOut]
     done_count: int
@@ -367,3 +373,9 @@ class ProjectSummaryOut(BaseModel):
 class ProjectDetailOut(ProjectSummaryOut):
     documents: list[ProjectDocumentOut] = []
     pdfs: list[QuotationPdfOut] = []
+
+
+class ProjectUpdate(BaseModel):
+    """PATCH body for a project. Only the fields sent are changed; an explicit null clears a field."""
+    project_year: Optional[int] = Field(None, ge=2000, le=2100)
+    remaining_payment_amount: Optional[Decimal] = Field(None, ge=0)

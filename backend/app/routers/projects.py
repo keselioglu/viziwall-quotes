@@ -15,7 +15,7 @@ from app.database import get_db
 from app.models import ProjectDocType, ProjectDocument, Quotation, QuotationPdf, QuoteStatus, User
 from app.project_files import attachment_disposition, read_validated_upload
 from app.routers.quotations import _ensure_quotation_exists, _pdf_metadata_query, _with_relations
-from app.schemas.schemas import ProjectDetailOut, ProjectDocumentOut, ProjectSummaryOut
+from app.schemas.schemas import ProjectDetailOut, ProjectDocumentOut, ProjectSummaryOut, ProjectUpdate
 
 router = APIRouter(prefix="/projects", tags=["projects"], dependencies=[Depends(get_current_user)])
 
@@ -98,6 +98,8 @@ def _build_summaries(db: Session, quotations: list[Quotation]) -> list[dict]:
             "total": q.total,
             "currency": q.currency,
             "advance_payment_percent": q.advance_payment_percent,
+            "project_year": q.project_year,
+            "remaining_payment_amount": q.remaining_payment_amount,
             "approved_at": approved_at.get(q.id),
             "steps": steps,
             "done_count": done_count,
@@ -138,6 +140,19 @@ def get_project(quotation_id: str, db: Session = Depends(get_db)):
         .all()
     )
     return summary
+
+
+@router.patch("/{quotation_id}", response_model=ProjectDetailOut)
+def update_project(quotation_id: str, body: ProjectUpdate, db: Session = Depends(get_db)):
+    """Edit the project fields (year label, remaining payment). Only the fields sent are changed;
+    an explicit null clears a field."""
+    quotation = db.get(Quotation, quotation_id)
+    if not quotation or quotation.status != QuoteStatus.approved:
+        raise HTTPException(status_code=404, detail="Project not found")
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(quotation, field, value)
+    db.commit()
+    return get_project(quotation_id, db)
 
 
 @router.post("/{quotation_id}/documents", response_model=ProjectDocumentOut, status_code=201)

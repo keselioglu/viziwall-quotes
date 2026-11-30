@@ -1,4 +1,5 @@
 import logging
+from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -29,6 +30,12 @@ def _with_relations(query):
         joinedload(Quotation.created_by),
         joinedload(Quotation.line_items).joinedload(QuoteLineItem.product),
     )
+
+
+def _apply_approval_defaults(quotation: Quotation) -> None:
+    """Defaults set when a quotation becomes approved: project_year = current year unless already set."""
+    if quotation.project_year is None:
+        quotation.project_year = date.today().year
 
 
 @router.get("", response_model=list[QuotationListOut])
@@ -107,6 +114,8 @@ def update_quotation(quotation_id: str, quotation_in: QuotationUpdate, db: Sessi
         raise HTTPException(status_code=409, detail=APPROVAL_REQUIRES_PROOF)
     for field, value in update_data.items():
         setattr(quotation, field, value)
+    if quotation.status == QuoteStatus.approved:
+        _apply_approval_defaults(quotation)
 
     if quotation_in.line_items is not None:
         # Full replace is simplest and safest for a low-volume internal tool —
@@ -169,6 +178,7 @@ def approve_quotation(
         created_by_id=current_user.id,
     ))
     quotation.status = QuoteStatus.approved
+    _apply_approval_defaults(quotation)
     db.commit()
 
     # Best effort: keep a PDF snapshot of the approved quotation. A render failure (e.g. WeasyPrint
