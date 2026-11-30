@@ -10,7 +10,7 @@ from app.database import get_db
 from app.models import ProjectDocType, ProjectDocument, Quotation, QuotationPdf, QuoteLineItem, QuoteStatus, User
 from app.pdf import render_quotation_html, render_quotation_pdf
 from app.project_files import read_validated_upload
-from app.quote_numbering import generate_quote_number
+from app.quote_numbering import base_quote_number, generate_quote_number, generate_version_number
 from app.schemas.schemas import (
     QuotationCreate, QuotationListOut, QuotationOut, QuotationPdfOut, QuotationUpdate,
 )
@@ -48,7 +48,14 @@ def create_quotation(
         raise HTTPException(status_code=409, detail=APPROVAL_REQUIRES_PROOF)
 
     data = quotation_in.model_dump(exclude={"line_items", "quote_number"})
-    quote_number = quotation_in.quote_number or generate_quote_number(db)
+    source = None
+    if quotation_in.previous_version_id:
+        source = db.get(Quotation, quotation_in.previous_version_id)
+        if not source:
+            raise HTTPException(status_code=404, detail="Source quotation for the new version not found")
+        quote_number = generate_version_number(db, source.quote_number)
+    else:
+        quote_number = quotation_in.quote_number or generate_quote_number(db)
     quotation = Quotation(**data, quote_number=quote_number, created_by_id=current_user.id)
     db.add(quotation)
     db.flush()  # get quotation.id before attaching line items
@@ -56,6 +63,9 @@ def create_quotation(
     for idx, item in enumerate(quotation_in.line_items):
         item_data = item.model_dump(exclude={"sort_order"})
         db.add(QuoteLineItem(**item_data, quotation_id=quotation.id, sort_order=item.sort_order or idx))
+
+    if source is not None:
+        source.status = QuoteStatus.superseded  # same commit as the new version
 
     db.commit()
     return _with_relations(db.query(Quotation)).filter(Quotation.id == quotation.id).first()
@@ -67,6 +77,22 @@ def get_quotation(quotation_id: str, db: Session = Depends(get_db)):
     if not quotation:
         raise HTTPException(status_code=404, detail="Quotation not found")
     return quotation
+
+
+@router.get("/{quotation_id}/versions", response_model=list[QuotationListOut])
+def list_quotation_versions(quotation_id: str, db: Session = Depends(get_db)):
+    """All quotations sharing this one's base number (the original and its -V<n> versions), oldest first."""
+    quotation = db.get(Quotation, quotation_id)
+    if not quotation:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+    base = base_quote_number(quotation.quote_number)
+    rows = (
+        _with_relations(db.query(Quotation))
+        .filter((Quotation.quote_number == base) | Quotation.quote_number.like(f"{base}-V%"))
+        .order_by(Quotation.created_at)
+        .all()
+    )
+    return [q for q in rows if base_quote_number(q.quote_number) == base]
 
 
 @router.put("/{quotation_id}", response_model=QuotationOut)

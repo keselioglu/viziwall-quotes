@@ -34,6 +34,7 @@ class QuoteStatus(str, enum.Enum):
     cancelled = "cancelled"
     expired = "expired"
     archived = "archived"
+    superseded = "superseded"  # a newer version of this quotation exists
 
 
 class ProjectDocType(str, enum.Enum):
@@ -138,6 +139,8 @@ class Quotation(Base):
     discount_amount = Column(Numeric(10, 2), nullable=True)
     historical_total_amount = Column(Numeric(10, 2), nullable=True)
     quotation_date_text = Column(String, nullable=True)  # e.g. "09/2025", source sheet's "Date of Quotation"
+    # The quotation this one is a new version of (see quote_numbering.generate_version_number).
+    previous_version_id = Column(String(36), ForeignKey("quotations.id"), nullable=True, index=True)
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)

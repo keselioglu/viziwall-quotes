@@ -166,6 +166,9 @@ class QuotationBase(BaseModel):
 
 class QuotationCreate(QuotationBase):
     quote_number: Optional[str] = None  # set explicitly for imports; auto-generated otherwise
+    # Set to create a new version of that quotation: the number becomes <base>-V<n>
+    # (any quote_number above is ignored) and the source is marked superseded.
+    previous_version_id: Optional[str] = None
     line_items: list[QuoteLineItemCreate] = []
 
 
@@ -196,6 +199,7 @@ class QuotationOut(QuotationBase):
     model_config = ConfigDict(from_attributes=True)
     id: str
     quote_number: str
+    previous_version_id: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     line_items: list[QuoteLineItemOut] = []
@@ -263,6 +267,7 @@ class QuotationListOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
     quote_number: str
+    previous_version_id: Optional[str] = None
     status: QuoteStatus
     event_name: Optional[str] = None
     event_venue: Optional[str] = None
