@@ -16,6 +16,9 @@ def gen_uuid():
 
 
 class ProductType(str, enum.Enum):
+    """Built-in product type keys (seeded into the product_types table).
+    products.product_type is a plain string referencing product_types.key; this enum only
+    names the built-in keys (e.g. for backend/scripts/import_products.py)."""
     led_wall = "led_wall"
     displays = "displays"
     audio = "audio"
@@ -82,11 +85,21 @@ class Customer(Base):
     quotations = relationship("Quotation", back_populates="customer")
 
 
+class ProductTypeOption(Base):
+    """A product category (e.g. 'LED Wall Panels & Accessories'), editable from the app."""
+    __tablename__ = "product_types"
+
+    key = Column(String(64), primary_key=True)
+    label = Column(String, nullable=False)
+    sort_order = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=True)
+
+
 class Product(Base):
     __tablename__ = "products"
 
     id = Column(String(36), primary_key=True, default=gen_uuid)
-    product_type = Column(Enum(ProductType), nullable=False)
+    product_type = Column(String(64), nullable=False, index=True)  # a product_types.key
     name = Column(String, nullable=False)
     description = Column(Text, nullable=True)
 

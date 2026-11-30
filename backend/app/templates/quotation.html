@@ -128,19 +128,10 @@
     {% endif %}
 </div>
 
-{% set category_labels = {
-    'led_wall': 'LED Wall Panels & Accessories',
-    'displays': 'TVs & Touch Screen Displays',
-    'audio': 'Audio',
-    'it_equipment': 'Laptops & Tablets',
-    'services': 'Services',
-    'none': 'Other',
-} %}
-{% set category_order = ['led_wall', 'displays', 'audio', 'it_equipment', 'services', 'none'] %}
-{% set items_by_category = quotation.line_items | groupby('product_type') %}
+{# category_labels / category_order come from pdf.py (product_types table, plus 'none': 'Other') #}
 {% set grouped = {} %}
-{% for key, group_items in items_by_category %}
-    {% set _ = grouped.update({ (key or 'none'): group_items }) %}
+{% for item in quotation.line_items %}
+    {% set _ = grouped.setdefault(item.product_type or 'none', []).append(item) %}
 {% endfor %}
 {% for category in category_order %}
     {% if category in grouped %}

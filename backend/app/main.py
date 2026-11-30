@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Quotation
 from app.pdf import render_quotation_html
-from app.routers import auth_router, customers, events, products, projects, quotations
+from app.routers import auth_router, customers, events, product_types, products, projects, quotations
+from app.routers.product_types import ordered_product_types
 from app.routers.quotations import _with_relations
 from app.schemas.schemas import QuotationOut
 
@@ -24,6 +25,7 @@ app.include_router(auth_router.router, prefix="/api")
 app.include_router(customers.router, prefix="/api")
 app.include_router(events.router, prefix="/api")
 app.include_router(products.router, prefix="/api")
+app.include_router(product_types.router, prefix="/api")
 app.include_router(quotations.router, prefix="/api")
 app.include_router(projects.router, prefix="/api")
 
@@ -47,7 +49,7 @@ def view_quotation_by_number(quote_number: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Quotation not found")
 
     quotation_out = QuotationOut.model_validate(quotation)
-    html_content = render_quotation_html(quotation_out)
+    html_content = render_quotation_html(quotation_out, ordered_product_types(db))
     return Response(content=html_content, media_type="text/html")
 
 

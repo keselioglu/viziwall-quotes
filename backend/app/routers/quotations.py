@@ -9,6 +9,7 @@ from app.auth import get_current_user
 from app.database import get_db
 from app.models import ProjectDocType, ProjectDocument, Quotation, QuotationPdf, QuoteLineItem, QuoteStatus, User
 from app.pdf import render_quotation_html, render_quotation_pdf
+from app.routers.product_types import ordered_product_types
 from app.project_files import read_validated_upload
 from app.quote_numbering import base_quote_number, generate_quote_number, generate_version_number
 from app.schemas.schemas import (
@@ -190,7 +191,7 @@ def get_quotation_pdf(quotation_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Quotation not found")
 
     quotation_out = QuotationOut.model_validate(quotation)
-    pdf_bytes = render_quotation_pdf(quotation_out)
+    pdf_bytes = render_quotation_pdf(quotation_out, ordered_product_types(db))
     filename = f"{quotation.quote_number}.pdf"
     return Response(
         content=pdf_bytes,
@@ -206,7 +207,7 @@ def view_quotation(quotation_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Quotation not found")
 
     quotation_out = QuotationOut.model_validate(quotation)
-    html_content = render_quotation_html(quotation_out)
+    html_content = render_quotation_html(quotation_out, ordered_product_types(db))
     return Response(content=html_content, media_type="text/html")
 
 
@@ -238,7 +239,7 @@ def _save_pdf_snapshot(db: Session, quotation_id: str, user_id: Optional[str]) -
         raise HTTPException(status_code=404, detail="Quotation not found")
 
     quotation_out = QuotationOut.model_validate(quotation)
-    pdf_bytes = render_quotation_pdf(quotation_out)
+    pdf_bytes = render_quotation_pdf(quotation_out, ordered_product_types(db))
 
     existing = db.query(QuotationPdf.id).filter(QuotationPdf.quotation_id == quotation_id).count()
     filename = f"{quotation.quote_number}.pdf" if existing == 0 else f"{quotation.quote_number}-v{existing + 1}.pdf"

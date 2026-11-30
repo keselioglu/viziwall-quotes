@@ -26,6 +26,39 @@ CATEGORY_SHORT_NAMES = {
 }
 
 
+# Fallback product types (key, label) in display order, used when the caller doesn't
+# pass the product_types table contents. Matches the seeds of the product_types table.
+DEFAULT_PRODUCT_TYPES = [
+    ("led_wall", "LED Wall Panels & Accessories"),
+    ("displays", "TVs & Touch Screen Displays"),
+    ("audio", "Audio"),
+    ("it_equipment", "Laptops & Tablets"),
+    ("services", "Services"),
+]
+
+
+def _category_labels_and_order(quotation, product_types) -> tuple[dict, list]:
+    """Category titles and display order for the line-item tables.
+    Any type used by a line item but missing from product_types is appended (labelled
+    with its key) before 'Other', so line items are never silently dropped."""
+    if product_types is None:
+        product_types = DEFAULT_PRODUCT_TYPES
+    labels = {}
+    order = []
+    for key, label in product_types:
+        if key not in labels:
+            labels[key] = label
+            order.append(key)
+    for li in quotation.line_items:
+        key = li.product_type
+        if key and key not in labels:
+            labels[key] = str(key)
+            order.append(key)
+    labels["none"] = "Other"
+    order.append("none")
+    return labels, order
+
+
 def _service_description_headline(quotation) -> str | None:
     present_types = {
         li.product_type for li in quotation.line_items if li.product_type is not None
@@ -42,8 +75,10 @@ def _service_description_headline(quotation) -> str | None:
     return f"End-to-End {joined} Rental and Setup"
 
 
-def render_quotation_html(quotation) -> str:
+def render_quotation_html(quotation, product_types=None) -> str:
+    """product_types: list of (key, label) in display order; None falls back to the built-in types."""
     template = _env.get_template("quotation.html")
+    category_labels, category_order = _category_labels_and_order(quotation, product_types)
     product_names = [
         li.product.name for li in quotation.line_items if li.product is not None
     ]
@@ -59,13 +94,15 @@ def render_quotation_html(quotation) -> str:
         has_19mm_product=has_19mm,
         service_description_headline=_service_description_headline(quotation),
         logo_data_uri=_LOGO_DATA_URI,
+        category_labels=category_labels,
+        category_order=category_order,
     )
 
 
-def render_quotation_pdf(quotation) -> bytes:
+def render_quotation_pdf(quotation, product_types=None) -> bytes:
     # Imported lazily: WeasyPrint needs native GTK/Pango libs that are only
     # guaranteed present on the Linux deployment target, not on every dev machine.
     from weasyprint import HTML
 
-    html_content = render_quotation_html(quotation)
+    html_content = render_quotation_html(quotation, product_types)
     return HTML(string=html_content, base_url=str(TEMPLATES_DIR)).write_pdf()

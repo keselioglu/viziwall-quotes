@@ -4,7 +4,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, computed_field
 
-from app.models import ProductType, ProjectDocType, QuoteStatus
+from app.models import ProjectDocType, QuoteStatus
 
 
 # --- Auth ---
@@ -65,7 +65,7 @@ class CustomerOut(CustomerBase):
 # --- Product ---
 
 class ProductBase(BaseModel):
-    product_type: ProductType
+    product_type: str
     name: str
     description: Optional[str] = None
     unit_price: Decimal
@@ -78,7 +78,7 @@ class ProductCreate(ProductBase):
 
 
 class ProductUpdate(BaseModel):
-    product_type: Optional[ProductType] = None
+    product_type: Optional[str] = None
     name: Optional[str] = None
     description: Optional[str] = None
     unit_price: Optional[Decimal] = None
@@ -91,6 +91,19 @@ class ProductOut(ProductBase):
     id: str
     created_at: datetime
     updated_at: datetime
+
+
+# --- Product type ---
+
+class ProductTypeCreate(BaseModel):
+    label: str
+
+
+class ProductTypeOut(BaseModel):
+    key: str
+    label: str
+    sort_order: int
+    product_count: int = 0
 
 
 # --- Event ---
@@ -142,7 +155,7 @@ class QuoteLineItemOut(QuoteLineItemBase):
 
     @computed_field
     @property
-    def product_type(self) -> Optional[ProductType]:
+    def product_type(self) -> Optional[str]:
         return self.product.product_type if self.product else None
 
 
