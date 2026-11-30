@@ -4,6 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   archiveQuotation, createQuotation, getQuotation, getQuotations, updateQuotation,
 } from "../api/endpoints";
+import {
+  ArchiveIcon, DuplicateIcon, NewVersionIcon, OpenIcon, ViewIcon,
+} from "../components/ActionIcons";
 import ApprovalProofModal from "../components/ApprovalProofModal";
 import { openQuotationView } from "../viewQuotation";
 import type { QuotationInput, QuoteStatus } from "../types";
@@ -295,27 +298,48 @@ export default function QuotationsPage() {
                 </td>
                 <td className="num-cell">{Number(q.total).toFixed(2)}</td>
                 <td>{new Date(q.created_at).toLocaleDateString()}</td>
-                <td className="row-actions">
-                  <Link to={`/quotations/${q.id}`}><button>Open</button></Link>
-                  <button onClick={() => openQuotationView(q.quote_number)}>
-                    View
+                <td className="row-actions quote-row-actions">
+                  <button
+                    className="action-btn"
+                    title="Open"
+                    onClick={() => navigate(`/quotations/${q.id}`)}
+                  >
+                    <OpenIcon /><span>Open</span>
                   </button>
                   <button
+                    className="action-btn"
+                    title="View"
+                    onClick={() => openQuotationView(q.quote_number)}
+                  >
+                    <ViewIcon /><span>View</span>
+                  </button>
+                  <button
+                    className="action-btn"
+                    title="Duplicate"
                     onClick={() => duplicateMutation.mutate(q.id)}
                     disabled={duplicateMutation.isPending}
                   >
-                    Duplicate
+                    <DuplicateIcon /><span>Duplicate</span>
                   </button>
-                  {q.status !== "archived" && (
-                    <Link to={`/quotations/new?versionOf=${q.id}`}><button>New Version</button></Link>
+                  {q.status !== "archived" ? (
+                    <button
+                      className="action-btn"
+                      title="New Version"
+                      onClick={() => navigate(`/quotations/new?versionOf=${q.id}`)}
+                    >
+                      <NewVersionIcon /><span>New Version</span>
+                    </button>
+                  ) : (
+                    <span className="action-btn-placeholder" aria-hidden="true" />
                   )}
                   <button
-                    className="danger"
+                    className="action-btn danger"
+                    title="Archive"
                     onClick={() => {
                       if (confirm(`Archive quotation ${q.quote_number}?`)) archiveMutation.mutate(q.id);
                     }}
                   >
-                    Archive
+                    <ArchiveIcon /><span>Archive</span>
                   </button>
                 </td>
               </tr>
