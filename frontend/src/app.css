@@ -41,8 +41,12 @@
   color: #fff;
 }
 
+.sidebar-spacer {
+  flex: 1;
+}
+
 .logout-btn {
-  margin-top: auto;
+  margin-top: 8px;
   background: none;
   border: 1px solid #3a3b42;
   color: #b6b8c0;
