@@ -1,7 +1,7 @@
 import { api } from "./client";
 import type {
   Customer, CustomerInput, Event, EventInput, Product, ProductInput, Quotation, QuotationInput,
-  QuotationListItem, QuotationPdf,
+  QuotationListItem, QuotationPdf, ProjectDetail, ProjectDocType, ProjectDocument, ProjectSummary,
 } from "../types";
 
 export async function login(email: string, password: string): Promise<string> {
@@ -89,8 +89,8 @@ export const deleteQuotationPdf = (id: string, pdfId: string) =>
   api.delete(`/quotations/${id}/pdfs/${pdfId}`);
 
 // Downloads go through the authenticated axios client (a plain link would not send the token).
-export async function downloadQuotationPdf(id: string, pdfId: string, filename: string) {
-  const { data } = await api.get<Blob>(`/quotations/${id}/pdfs/${pdfId}`, { responseType: "blob" });
+async function downloadFile(path: string, filename: string) {
+  const { data } = await api.get<Blob>(path, { responseType: "blob" });
   const url = URL.createObjectURL(data);
   const a = document.createElement("a");
   a.href = url;
@@ -100,3 +100,27 @@ export async function downloadQuotationPdf(id: string, pdfId: string, filename: 
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export const downloadQuotationPdf = (id: string, pdfId: string, filename: string) =>
+  downloadFile(`/quotations/${id}/pdfs/${pdfId}`, filename);
+
+// --- Approved projects (id is the quotation id) ---
+
+export const getProjects = () => api.get<ProjectSummary[]>("/projects").then((r) => r.data);
+
+export const getProject = (id: string) =>
+  api.get<ProjectDetail>(`/projects/${id}`).then((r) => r.data);
+
+export function uploadProjectDocument(id: string, docType: ProjectDocType, file: File, note?: string) {
+  const form = new FormData();
+  form.set("doc_type", docType);
+  form.set("file", file);
+  if (note) form.set("note", note);
+  return api.post<ProjectDocument>(`/projects/${id}/documents`, form).then((r) => r.data);
+}
+
+export const downloadProjectDocument = (id: string, docId: string, filename: string) =>
+  downloadFile(`/projects/${id}/documents/${docId}`, filename);
+
+export const deleteProjectDocument = (id: string, docId: string) =>
+  api.delete(`/projects/${id}/documents/${docId}`);

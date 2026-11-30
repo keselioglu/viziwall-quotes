@@ -150,3 +150,56 @@ export interface QuotationPdf {
   created_at: string;
   created_by: User | null;
 }
+
+export type ProjectDocType =
+  | "approval_proof"
+  | "advance_invoice"
+  | "advance_payment_proof"
+  | "final_invoice"
+  | "final_payment_proof";
+
+export type ProjectStepKey = "quotation_pdf" | ProjectDocType;
+
+export type ProjectStepState = "done" | "missing" | "not_required";
+
+export interface ProjectStep {
+  key: ProjectStepKey;
+  label: string;
+  state: ProjectStepState;
+  count: number;
+}
+
+export interface ProjectDocument {
+  id: string;
+  quotation_id: string;
+  doc_type: ProjectDocType;
+  filename: string;
+  content_type: string | null;
+  size_bytes: number;
+  note: string | null;
+  created_at: string;
+  created_by: User | null;
+}
+
+export interface ProjectSummary {
+  id: string; // the quotation id
+  quote_number: string;
+  status: QuoteStatus;
+  customer: string | null;
+  event_name: string | null;
+  event_start_date: string | null;
+  event_end_date: string | null;
+  total: string;
+  currency: string;
+  advance_payment_percent: string | null;
+  approved_at: string | null;
+  steps: ProjectStep[];
+  done_count: number;
+  required_count: number;
+  is_done: boolean;
+}
+
+export interface ProjectDetail extends ProjectSummary {
+  documents: ProjectDocument[];
+  pdfs: QuotationPdf[];
+}

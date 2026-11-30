@@ -15,6 +15,7 @@ export default function Layout() {
       <nav className="sidebar">
         <div className="brand">Viziwall Quotes</div>
         <NavLink to="/" end onClick={guardedNav}>Quotations</NavLink>
+        <NavLink to="/projects" onClick={guardedNav}>Approved Projects</NavLink>
         <NavLink to="/schedule" onClick={guardedNav}>Schedule</NavLink>
         <NavLink to="/events" onClick={guardedNav}>Events</NavLink>
         <NavLink to="/archive" onClick={guardedNav}>Archive</NavLink>

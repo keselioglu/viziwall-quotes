@@ -634,3 +634,114 @@ button.danger:hover {
 .service-description-field {
   grid-column: 1 / -1;
 }
+
+/* --- Approved projects --- */
+
+.toggle-group {
+  display: flex;
+  gap: 4px;
+}
+
+.toggle-group button {
+  background: #fff;
+  color: #444;
+  border: 1px solid #d5d7dc;
+}
+
+.toggle-group button:hover {
+  background: #f5f5f5;
+}
+
+.toggle-group button.active {
+  background: #2b6df0;
+  color: #fff;
+  border-color: #2b6df0;
+}
+
+.clickable-row {
+  cursor: pointer;
+}
+
+.clickable-row:hover td {
+  background: #f7f9ff;
+}
+
+.step-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.step-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.step-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.step-dot-done { background: #1a8a4c; }
+.step-dot-missing { background: #fff; border: 2px solid #d92d20; box-sizing: border-box; }
+.step-dot-not_required { background: #d5d7dc; }
+
+.project-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  background: #fff;
+  border-radius: 8px;
+  padding: 14px 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+
+.project-summary .muted {
+  margin-right: 6px;
+}
+
+.project-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.project-step {
+  background: #fff;
+  border-radius: 8px;
+  padding: 16px 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.project-step .data-table {
+  box-shadow: none;
+}
+
+.project-step-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.project-step-header h2 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.project-upload {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}

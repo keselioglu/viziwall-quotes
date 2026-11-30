@@ -9,6 +9,8 @@ import CustomersPage from "./pages/CustomersPage";
 import EventsPage from "./pages/EventsPage";
 import ProductsPage from "./pages/ProductsPage";
 import QuotationsPage from "./pages/QuotationsPage";
+import ProjectsPage from "./pages/ProjectsPage";
+import ProjectDetailPage from "./pages/ProjectDetailPage";
 import QuotationEditorPage from "./pages/QuotationEditorPage";
 import SchedulePage from "./pages/SchedulePage";
 import "./app.css";
@@ -32,6 +34,8 @@ export default function App() {
               <Route path="/" element={<QuotationsPage />} />
               <Route path="/quotations/new" element={<QuotationEditorPage />} />
               <Route path="/quotations/:id" element={<QuotationEditorPage />} />
+              <Route path="/projects" element={<ProjectsPage />} />
+              <Route path="/projects/:id" element={<ProjectDetailPage />} />
               <Route path="/schedule" element={<SchedulePage />} />
               <Route path="/events" element={<EventsPage />} />
               <Route path="/archive" element={<ArchivePage />} />
