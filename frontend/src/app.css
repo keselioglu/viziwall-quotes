@@ -308,29 +308,32 @@ button.danger:hover {
   font-size: 13px;
 }
 
-/* Quotations list: icon + label buttons, equal size, aligned in columns */
+/* Quotations list: icon + label buttons, equal size, aligned in a fixed
+   3-column grid (2 rows) so the actions column stays as narrow as before. */
 .quote-row-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 108px);
+  gap: 6px;
   align-items: center;
-  flex-wrap: nowrap;
 }
 
 .quote-row-actions .action-btn,
 .quote-row-actions .action-btn-placeholder {
   box-sizing: border-box;
-  flex: 0 0 auto;
-  width: 120px;
-  height: 32px;
+  width: 108px;
+  height: 28px;
 }
 
 .quote-row-actions .action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 6px;
-  padding: 0 10px;
-  font-size: 13px;
+  gap: 5px;
+  padding: 0 7px;
+  font-size: 12px;
   line-height: 1;
   white-space: nowrap;
+  overflow: hidden;
   border: 1px solid transparent;
 }
 
@@ -343,7 +346,7 @@ button.danger:hover {
 }
 
 .quote-row-actions .action-btn-placeholder {
-  display: inline-block;
+  display: block;
   visibility: hidden;
 }
 

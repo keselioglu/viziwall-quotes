@@ -298,49 +298,51 @@ export default function QuotationsPage() {
                 </td>
                 <td className="num-cell">{Number(q.total).toFixed(2)}</td>
                 <td>{new Date(q.created_at).toLocaleDateString()}</td>
-                <td className="row-actions quote-row-actions">
-                  <button
-                    className="action-btn"
-                    title="Open"
-                    onClick={() => navigate(`/quotations/${q.id}`)}
-                  >
-                    <OpenIcon /><span>Open</span>
-                  </button>
-                  <button
-                    className="action-btn"
-                    title="View"
-                    onClick={() => openQuotationView(q.quote_number)}
-                  >
-                    <ViewIcon /><span>View</span>
-                  </button>
-                  <button
-                    className="action-btn"
-                    title="Duplicate"
-                    onClick={() => duplicateMutation.mutate(q.id)}
-                    disabled={duplicateMutation.isPending}
-                  >
-                    <DuplicateIcon /><span>Duplicate</span>
-                  </button>
-                  {q.status !== "archived" ? (
+                <td>
+                  <div className="quote-row-actions">
                     <button
                       className="action-btn"
-                      title="New Version"
-                      onClick={() => navigate(`/quotations/new?versionOf=${q.id}`)}
+                      title="Open"
+                      onClick={() => navigate(`/quotations/${q.id}`)}
                     >
-                      <NewVersionIcon /><span>New Version</span>
+                      <OpenIcon /><span>Open</span>
                     </button>
-                  ) : (
-                    <span className="action-btn-placeholder" aria-hidden="true" />
-                  )}
-                  <button
-                    className="action-btn danger"
-                    title="Archive"
-                    onClick={() => {
-                      if (confirm(`Archive quotation ${q.quote_number}?`)) archiveMutation.mutate(q.id);
-                    }}
-                  >
-                    <ArchiveIcon /><span>Archive</span>
-                  </button>
+                    <button
+                      className="action-btn"
+                      title="View"
+                      onClick={() => openQuotationView(q.quote_number)}
+                    >
+                      <ViewIcon /><span>View</span>
+                    </button>
+                    <button
+                      className="action-btn"
+                      title="Duplicate"
+                      onClick={() => duplicateMutation.mutate(q.id)}
+                      disabled={duplicateMutation.isPending}
+                    >
+                      <DuplicateIcon /><span>Duplicate</span>
+                    </button>
+                    {q.status !== "archived" ? (
+                      <button
+                        className="action-btn"
+                        title="New Version"
+                        onClick={() => navigate(`/quotations/new?versionOf=${q.id}`)}
+                      >
+                        <NewVersionIcon /><span>New Version</span>
+                      </button>
+                    ) : (
+                      <span className="action-btn-placeholder" aria-hidden="true" />
+                    )}
+                    <button
+                      className="action-btn danger"
+                      title="Archive"
+                      onClick={() => {
+                        if (confirm(`Archive quotation ${q.quote_number}?`)) archiveMutation.mutate(q.id);
+                      }}
+                    >
+                      <ArchiveIcon /><span>Archive</span>
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
