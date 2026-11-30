@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import {
   createQuotationPdf, deleteProjectDocument, deleteQuotationPdf, downloadProjectDocument,
-  downloadQuotationPdf, getProject, uploadProjectDocument,
+  downloadQuotationPdf, getProject, updateProject, uploadProjectDocument,
 } from "../api/endpoints";
 import type { ProjectDocType, ProjectStep, ProjectStepState, User } from "../types";
 
@@ -35,6 +35,60 @@ function formatDateTime(iso: string): string {
 function formatSize(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   return `${(bytes / 1024).toFixed(1)} KB`;
+}
+
+const META_SAVED_MESSAGE = "Project year and remaining payment saved.";
+
+// Empty input means null; otherwise a number (NaN is rejected by the caller).
+function parseOptionalNumber(value: string): number | null {
+  const trimmed = value.trim();
+  return trimmed === "" ? null : Number(trimmed);
+}
+
+// Keyed on the project's values by the parent, so its inputs re-initialise from fresh data
+// without a state-syncing effect.
+function ProjectMetaForm({
+  projectYear, remainingPayment, busy, onSave,
+}: {
+  projectYear: number | null;
+  remainingPayment: string | null;
+  busy: boolean;
+  onSave: (data: { project_year: number | null; remaining_payment_amount: number | null }) => void;
+}) {
+  const [year, setYear] = useState(projectYear === null ? "" : String(projectYear));
+  const [remaining, setRemaining] = useState(
+    remainingPayment === null ? "" : Number(remainingPayment).toFixed(2),
+  );
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    const project_year = parseOptionalNumber(year);
+    const remaining_payment_amount = parseOptionalNumber(remaining);
+    if (Number.isNaN(project_year) || Number.isNaN(remaining_payment_amount)) return;
+    onSave({ project_year, remaining_payment_amount });
+  }
+
+  return (
+    <form className="project-meta-form" onSubmit={handleSubmit}>
+      <label>
+        Project year
+        <input
+          type="number" min="2000" max="2100" step="1"
+          value={year}
+          onChange={(e) => setYear(e.target.value)}
+        />
+      </label>
+      <label>
+        Remaining payment
+        <input
+          type="number" min="0" step="0.01"
+          value={remaining}
+          onChange={(e) => setRemaining(e.target.value)}
+        />
+      </label>
+      <button type="submit" disabled={busy}>{busy ? "Saving..." : "Save"}</button>
+    </form>
+  );
 }
 
 function formatEventDates(start: string | null, end: string | null) {
@@ -170,6 +224,22 @@ export default function ProjectDetailPage() {
     mutationFn: (pdfId: string) => deleteQuotationPdf(id!, pdfId),
     onSettled: invalidate,
   });
+
+  const updateProjectMutation = useMutation({
+    mutationFn: (data: { project_year: number | null; remaining_payment_amount: number | null }) =>
+      updateProject(id!, data),
+    onSuccess: () => {
+      // Prefix match: covers the list and ["projects", id].
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      setMessage(META_SAVED_MESSAGE);
+    },
+    onError: (err) => setMessage(apiErrorMessage(err, "Failed to save the project year and payment.")),
+  });
+
+  function handleSaveMeta(data: { project_year: number | null; remaining_payment_amount: number | null }) {
+    setMessage(null);
+    updateProjectMutation.mutate(data);
+  }
 
   async function handleUpload(docType: ProjectDocType, file: File, note: string): Promise<boolean> {
     setMessage(null);
@@ -307,7 +377,18 @@ export default function ProjectDetailPage() {
         <div><span className="muted">Progress</span> {project.done_count}/{project.required_count}</div>
       </div>
 
-      {message && <p className="form-error">{message}</p>}
+      <h2>Project year &amp; payment</h2>
+      <ProjectMetaForm
+        key={`${project.id}|${project.project_year}|${project.remaining_payment_amount}`}
+        projectYear={project.project_year}
+        remainingPayment={project.remaining_payment_amount}
+        busy={updateProjectMutation.isPending}
+        onSave={handleSaveMeta}
+      />
+
+      {message && (
+        <p className={message === META_SAVED_MESSAGE ? "form-success" : "form-error"}>{message}</p>
+      )}
 
       <ol className="project-steps">
         {project.steps.map((step, idx) => {

@@ -111,6 +111,8 @@ export interface Quotation {
   tax_amount: string;
   total: string;
   advance_payment_amount: string | null;
+  project_year: number | null;
+  remaining_payment_amount: string | null;
 }
 
 export interface QuotationListItem {
@@ -211,6 +213,8 @@ export interface ProjectSummary {
   currency: string;
   advance_payment_percent: string | null;
   approved_at: string | null;
+  project_year: number | null;
+  remaining_payment_amount: string | null;
   steps: ProjectStep[];
   done_count: number;
   required_count: number;

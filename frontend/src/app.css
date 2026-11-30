@@ -755,6 +755,42 @@ button.danger:hover {
   border-color: #2b6df0;
 }
 
+.year-tabs {
+  margin-bottom: 12px;
+}
+
+.data-table tfoot td {
+  border-top: 1px solid #e5e7eb;
+  border-bottom: none;
+  font-weight: 600;
+  background: #fafafa;
+}
+
+.project-meta-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.project-meta-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.project-meta-form input {
+  width: 160px;
+}
+
+.form-success {
+  color: #1a7f37;
+  font-size: 13px;
+  margin: 0;
+}
+
 .clickable-row {
   cursor: pointer;
 }

@@ -122,6 +122,11 @@ export const getProjects = () => api.get<ProjectSummary[]>("/projects").then((r)
 export const getProject = (id: string) =>
   api.get<ProjectDetail>(`/projects/${id}`).then((r) => r.data);
 
+export const updateProject = (
+  id: string,
+  data: { project_year?: number | null; remaining_payment_amount?: number | null },
+) => api.patch<ProjectDetail>(`/projects/${id}`, data).then((r) => r.data);
+
 export function uploadProjectDocument(id: string, docType: ProjectDocType, file: File, note?: string) {
   const form = new FormData();
   form.set("doc_type", docType);

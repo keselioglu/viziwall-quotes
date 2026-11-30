@@ -18,6 +18,18 @@ const stepStateTitles: Record<ProjectStepState, string> = {
   not_required: "N/A",
 };
 
+const NO_YEAR_TAB = "none";
+
+function yearTabKey(p: ProjectSummary): string {
+  return p.project_year === null ? NO_YEAR_TAB : String(p.project_year);
+}
+
+function formatRemaining(p: ProjectSummary): string {
+  const amount = Number(p.remaining_payment_amount ?? 0);
+  if (!amount) return "—";
+  return `${amount.toFixed(2)} ${p.currency}`;
+}
+
 function formatEventDates(p: ProjectSummary) {
   if (!p.event_start_date) return "—";
   const start = new Date(p.event_start_date).toLocaleDateString();
@@ -35,25 +47,72 @@ function formatDate(iso: string | null): string {
 export default function ProjectsPage() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<DoneFilter>("all");
+  // The tab the user clicked; null until they pick one (then the default tab applies).
+  const [chosenTab, setChosenTab] = useState<string | null>(null);
 
   const { data: projects, isLoading, error } = useQuery({
     queryKey: ["projects"],
     queryFn: getProjects,
   });
 
+  const yearTabs = useMemo(() => {
+    const list = projects ?? [];
+    const years = Array.from(
+      new Set(list.map((p) => p.project_year).filter((y): y is number => y !== null)),
+    ).sort((a, b) => b - a);
+    const tabs = years.map((y) => ({ key: String(y), label: String(y) }));
+    if (list.some((p) => p.project_year === null)) tabs.push({ key: NO_YEAR_TAB, label: "No year" });
+    return tabs;
+  }, [projects]);
+
+  // Derived, so the selection stays valid when the data changes (no state syncing effect).
+  const currentYearKey = String(new Date().getFullYear());
+  const selectedTab =
+    chosenTab !== null && yearTabs.some((t) => t.key === chosenTab)
+      ? chosenTab
+      : yearTabs.some((t) => t.key === currentYearKey)
+        ? currentYearKey
+        : (yearTabs[0]?.key ?? null);
+
   const filtered = useMemo(() => {
     return (projects ?? []).filter((p) => {
+      if (selectedTab !== null && yearTabKey(p) !== selectedTab) return false;
       if (filter === "done") return p.is_done;
       if (filter === "in_progress") return !p.is_done;
       return true;
     });
-  }, [projects, filter]);
+  }, [projects, filter, selectedTab]);
+
+  const totals = useMemo(() => {
+    let total = 0;
+    let remaining = 0;
+    for (const p of filtered) {
+      total += Number(p.total) || 0;
+      remaining += Number(p.remaining_payment_amount ?? 0) || 0;
+    }
+    return { total, remaining };
+  }, [filtered]);
 
   return (
     <div>
       <div className="page-header">
         <h1>Approved Projects</h1>
       </div>
+
+      {yearTabs.length > 0 && (
+        <div className="toggle-group year-tabs">
+          {yearTabs.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              className={selectedTab === t.key ? "active" : ""}
+              onClick={() => setChosenTab(t.key)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="filter-bar">
         <div className="toggle-group">
@@ -82,6 +141,7 @@ export default function ProjectsPage() {
               <th>Event</th>
               <th>Event Dates</th>
               <th>Total</th>
+              <th>Remaining</th>
               <th>Approved</th>
               <th>Progress</th>
               <th></th>
@@ -95,6 +155,7 @@ export default function ProjectsPage() {
                 <td>{p.event_name || "—"}</td>
                 <td>{formatEventDates(p)}</td>
                 <td className="num-cell">{Number(p.total).toFixed(2)} {p.currency}</td>
+                <td className="num-cell">{formatRemaining(p)}</td>
                 <td>{formatDate(p.approved_at)}</td>
                 <td>
                   <div className="step-progress">
@@ -115,12 +176,22 @@ export default function ProjectsPage() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={8} className="empty-row">
+                <td colSpan={9} className="empty-row">
                   {projects.length === 0 ? "No approved quotations yet." : "No projects match this filter."}
                 </td>
               </tr>
             )}
           </tbody>
+          <tfoot>
+            <tr className="totals-row">
+              <td colSpan={4}>
+                {filtered.length} {filtered.length === 1 ? "project" : "projects"}
+              </td>
+              <td className="num-cell">{totals.total.toFixed(2)} EUR</td>
+              <td className="num-cell">{totals.remaining.toFixed(2)} EUR</td>
+              <td colSpan={3}></td>
+            </tr>
+          </tfoot>
         </table>
       )}
     </div>
