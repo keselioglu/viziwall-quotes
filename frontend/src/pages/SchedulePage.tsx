@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getQuotations } from "../api/endpoints";
@@ -48,11 +48,14 @@ const BUCKET_COLORS: Record<DisplayBucket, string> = {
   draft: "status-draft",
 };
 
+const SUMMARY_WAITING_STATUSES: QuoteStatus[] = ["waiting", "follow_up_sent", "new_version_sent"];
+
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTH_LABELS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
+const SHORT_MONTH_LABELS = MONTH_LABELS.map((m) => m.slice(0, 3));
 
 interface EventGroup {
   key: string;
@@ -99,6 +102,10 @@ function isoDay(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+function monthId(year: number, month: number) {
+  return `schedule-month-${year}-${String(month + 1).padStart(2, "0")}`;
+}
+
 function buildMonthGrid(year: number, month: number) {
   const firstOfMonth = new Date(year, month, 1);
   const startOffset = (firstOfMonth.getDay() + 6) % 7; // Monday-first
@@ -121,15 +128,30 @@ export default function SchedulePage() {
     [quotations]
   );
 
-  const summaryCounts = useMemo(() => {
-    let waiting = 0;
-    let approved = 0;
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const currentMonth = today.getMonth();
+  const todayKey = isoDay(today);
+
+  const monthlySummary = useMemo(() => {
+    const entries = Array.from({ length: 12 }, (_, offset) => {
+      const d = new Date(currentYear, currentMonth + offset, 1);
+      return { year: d.getFullYear(), month: d.getMonth(), waiting: 0, approved: 0 };
+    });
+    const index = new Map(entries.map((e, i) => [`${e.year}-${e.month}`, i]));
     for (const q of quotations ?? []) {
-      if (q.status === "waiting" || q.status === "follow_up_sent") waiting++;
-      else if (q.status === "approved") approved++;
+      if (!q.event_start_date) continue;
+      const isWaiting = SUMMARY_WAITING_STATUSES.includes(q.status);
+      const isApproved = q.status === "approved";
+      if (!isWaiting && !isApproved) continue;
+      const start = toDateOnly(q.event_start_date);
+      const i = index.get(`${start.getFullYear()}-${start.getMonth()}`);
+      if (i === undefined) continue;
+      if (isWaiting) entries[i].waiting++;
+      else entries[i].approved++;
     }
-    return { waiting, approved };
-  }, [quotations]);
+    return entries;
+  }, [quotations, currentYear, currentMonth]);
 
   const { scheduled, unscheduled } = useMemo(() => {
     const scheduled: QuotationListItem[] = [];
@@ -155,12 +177,32 @@ export default function SchedulePage() {
     return map;
   }, [scheduled]);
 
-  const today = new Date();
-  const months = Array.from({ length: 9 }, (_, offset) => {
-    const d = new Date(today.getFullYear(), today.getMonth() + offset, 1);
+  const months = Array.from({ length: 24 }, (_, i) => {
+    const d = new Date(currentYear, currentMonth - 12 + i, 1);
     return { year: d.getFullYear(), month: d.getMonth() };
   });
-  const todayKey = isoDay(today);
+  const currentMonthId = monthId(currentYear, currentMonth);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const didInitialScroll = useRef(false);
+
+  const scrollToMonth = (id: string) => {
+    const container = scrollRef.current;
+    const el = document.getElementById(id);
+    if (!container || !el) return;
+    container.scrollTop += el.getBoundingClientRect().top - container.getBoundingClientRect().top;
+  };
+
+  // Open the calendar at the current month once the data has loaded;
+  // earlier months stay reachable by scrolling up.
+  useEffect(() => {
+    if (isLoading || didInitialScroll.current) return;
+    const container = scrollRef.current;
+    const el = document.getElementById(currentMonthId);
+    if (!container || !el) return;
+    container.scrollTop += el.getBoundingClientRect().top - container.getBoundingClientRect().top;
+    didInitialScroll.current = true;
+  }, [isLoading, currentMonthId]);
 
   return (
     <div>
@@ -168,23 +210,40 @@ export default function SchedulePage() {
         <h1>Schedule</h1>
       </div>
 
-      <div className="schedule-summary">
-        <div className="schedule-summary-stat">
-          <span className="schedule-summary-dot status-waiting" />
-          Waiting <strong>{summaryCounts.waiting}</strong>
-        </div>
-        <div className="schedule-summary-stat">
-          <span className="schedule-summary-dot status-accepted" />
-          Approved <strong>{summaryCounts.approved}</strong>
-        </div>
+      <div className="schedule-month-summary">
+        {monthlySummary.map(({ year, month, waiting, approved }) => (
+          <button
+            type="button"
+            key={`${year}-${month}`}
+            className="schedule-month-card"
+            onClick={() => scrollToMonth(monthId(year, month))}
+            title={`Show ${MONTH_LABELS[month]} ${year} in the calendar`}
+          >
+            <span className="schedule-month-card-label">{SHORT_MONTH_LABELS[month]} {year}</span>
+            <span className="schedule-month-card-stat">
+              <span className="schedule-summary-dot status-waiting" />
+              Waiting <strong>{waiting}</strong>
+            </span>
+            <span className="schedule-month-card-stat">
+              <span className="schedule-summary-dot status-accepted" />
+              Approved <strong>{approved}</strong>
+            </span>
+          </button>
+        ))}
       </div>
 
       {isLoading && <p>Loading...</p>}
       {error && <p className="form-error">Failed to load quotations.</p>}
 
-      <div className="schedule-scroll">
-        {months.map(({ year, month }) => (
-          <div className="schedule-month" key={`${year}-${month}`}>
+      <div className="schedule-scroll" ref={scrollRef}>
+        {months.map(({ year, month }) => {
+          const isPastMonth = year < currentYear || (year === currentYear && month < currentMonth);
+          return (
+          <div
+            className={`schedule-month ${isPastMonth ? "schedule-month-past" : ""}`}
+            key={`${year}-${month}`}
+            id={monthId(year, month)}
+          >
             <h2 className="section-title">{MONTH_LABELS[month]} {year}</h2>
             <div className="schedule-grid schedule-weekdays">
               {WEEKDAY_LABELS.map((w) => <div key={w} className="schedule-weekday">{w}</div>)}
@@ -197,7 +256,7 @@ export default function SchedulePage() {
                 return (
                   <div
                     key={key}
-                    className={`schedule-day ${inMonth ? "" : "schedule-day-outside"} ${key === todayKey ? "schedule-day-today" : ""}`}
+                    className={`schedule-day ${inMonth ? "" : "schedule-day-outside"} ${key < todayKey ? "schedule-day-past" : ""} ${key === todayKey ? "schedule-day-today" : ""}`}
                   >
                     <span className="schedule-day-number">{day.getDate()}</span>
                     <div className="schedule-day-events">
@@ -205,7 +264,10 @@ export default function SchedulePage() {
                         const summary = group.bucketCounts
                           .map(([bucket, count]) => `${BUCKET_LABELS[bucket]}:${count}`)
                           .join(" ");
-                        const chipClass = `schedule-chip ${BUCKET_COLORS[group.primaryBucket]}`;
+                        const isPast = group.quotes.every(
+                          (q) => (q.event_end_date ?? q.event_start_date ?? "") < todayKey
+                        );
+                        const chipClass = `schedule-chip ${BUCKET_COLORS[group.primaryBucket]}${isPast ? " schedule-chip-past" : ""}`;
                         const chipContent = (
                           <>
                             <span className="schedule-chip-name">{group.eventName}</span>
@@ -238,7 +300,8 @@ export default function SchedulePage() {
               })}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {unscheduled.length > 0 && (
