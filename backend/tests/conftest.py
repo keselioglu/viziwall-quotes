@@ -12,6 +12,7 @@ from pathlib import Path
 _TMP_DIR = Path(tempfile.mkdtemp(prefix="viziwall-tests-"))
 os.environ["DATABASE_URL"] = f"sqlite:///{(_TMP_DIR / 'test.db').as_posix()}"
 os.environ["SECRET_KEY"] = "test"
+os.environ["REQUIRE_CF_ACCESS"] = "true"  # production default, whatever the local .env says
 
 import pytest  # noqa: E402
 

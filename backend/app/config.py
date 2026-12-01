@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     cf_access_team_domain: str = "proud-cherry-a577.cloudflareaccess.com"
     cf_access_aud: str = "05abc670fe88ec98044a710c39e29bb0cefe89bb0837a443db37ad36e782fef7"
     sso_email_domain: str = "viziwall.com"
+    # Every request except /health must carry a valid Cloudflare Access token (blocks the public
+    # *.up.railway.app address, which skips Cloudflare). Local development sets REQUIRE_CF_ACCESS=false.
+    require_cf_access: bool = True
 
 
 settings = Settings()

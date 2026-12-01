@@ -8,7 +8,7 @@ from app import cloudflare_access
 from app.auth import authenticate_user, create_access_token, get_current_user, hash_password
 from app.database import get_db
 from app.models import User
-from app.schemas.schemas import Token, UserCreate, UserOut
+from app.schemas.schemas import Token, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -41,18 +41,6 @@ def login_with_cloudflare_access(request: Request, db: Session = Depends(get_db)
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This account is disabled")
     return Token(access_token=create_access_token({"sub": user.email}))
-
-
-@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def register(user_in: UserCreate, db: Session = Depends(get_db)):
-    existing = db.query(User).filter(User.email == user_in.email).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="Email already registered")
-    user = User(email=user_in.email, name=user_in.name, hashed_password=hash_password(user_in.password))
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    return user
 
 
 @router.get("/me", response_model=UserOut)

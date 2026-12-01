@@ -56,7 +56,8 @@ def _login(token=None, cookie=None):
 def test_valid_token_logs_in_and_creates_the_user_once(db):
     r = _login(_token())
     assert r.status_code == 200, r.text
-    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"})
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}",
+                                             cloudflare_access.JWT_HEADER: _token()})
     assert me.json()["email"] == "ayse.kaya@viziwall.com" and me.json()["name"] == "Ayse Kaya"
     assert _login(_token()).status_code == 200
     assert db.query(User).filter(User.email == "ayse.kaya@viziwall.com").count() == 1
@@ -84,7 +85,36 @@ def test_cookie_works_too():
     _token("x@notviziwall.com"),
 ])
 def test_bad_tokens_are_refused(token):
-    assert _login(token).status_code == 401
+    assert _login(token).status_code == 403  # the Cloudflare gate refuses it before the login endpoint
+
+
+@pytest.mark.parametrize("path", ["/", "/login", "/quote/VZW-2026-0001", "/api/customers", "/api/auth/me",
+                                  "/assets/x.js"])
+def test_gate_blocks_requests_without_cloudflare(path):
+    client.cookies.clear()
+    assert client.get(path).status_code == 403
+    assert client.get(path, headers={cloudflare_access.JWT_HEADER: _token(pem=OTHER_PEM)}).status_code == 403
+    assert client.get(path, headers={cloudflare_access.JWT_HEADER: _token("a@gmail.com")}).status_code == 403
+
+
+def test_gate_lets_cloudflare_requests_through_and_health_is_open():
+    client.cookies.clear()
+    assert client.get("/health").status_code == 200
+    r = client.get("/quote/NOPE-1", headers={cloudflare_access.JWT_HEADER: _token()})
+    assert r.status_code == 404 and r.json()["detail"] == "Quotation not found"
+    assert client.get("/api/customers", headers={cloudflare_access.JWT_HEADER: _token()}).status_code == 401  # app login
+
+
+def test_register_endpoint_is_gone():
+    r = client.post("/api/auth/register", json={"email": "x@viziwall.com", "name": "X", "password": "p"},
+                    headers={cloudflare_access.JWT_HEADER: _token()})
+    assert r.status_code in (404, 405)
+
+
+def test_gate_can_be_switched_off_for_local_development(monkeypatch):
+    monkeypatch.setattr(settings, "require_cf_access", False)
+    client.cookies.clear()
+    assert client.get("/api/customers").status_code == 401  # no gate, only the app login
 
 
 def test_disabled_user_is_refused(db):

@@ -1,10 +1,13 @@
+import logging
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
+from app import cloudflare_access
+from app.config import settings
 from app.database import get_db
 from app.models import Quotation
 from app.pdf import render_quotation_html
@@ -20,6 +23,26 @@ app = FastAPI(title="Viziwall Quotes API")
 # middleware is needed. The Vite dev server (localhost:5173) talks to a separately
 # running backend during local dev, but that's a same-machine convenience, not a
 # real cross-origin production case.
+
+OPEN_PATHS = {"/health"}
+
+
+@app.middleware("http")
+async def require_cloudflare_access(request: Request, call_next):
+    """Only requests that came through Cloudflare Access with a @viziwall.com Google account get in.
+    Cloudflare adds its signed token to every request it lets through; a request to the app's own Railway
+    address (or anything else that skips Cloudflare) has none, or a forged one, and is refused."""
+    if settings.require_cf_access and request.url.path not in OPEN_PATHS:
+        token = request.headers.get(cloudflare_access.JWT_HEADER) or request.cookies.get(cloudflare_access.JWT_COOKIE)
+        try:
+            cloudflare_access.verified_email(token)
+        except cloudflare_access.AccessError as e:
+            logging.getLogger("uvicorn.error").warning("Cloudflare gate refused %s %s: %s",
+                                                        request.method, request.url.path, e)
+            return JSONResponse({"detail": "Sign in through admin.viziwall.com with your Viziwall Google account"},
+                                status_code=403)
+    return await call_next(request)
+
 
 app.include_router(auth_router.router, prefix="/api")
 app.include_router(customers.router, prefix="/api")
@@ -39,9 +62,9 @@ def health():
 # /quote/vzw-2026-9017 — instead of the app's blob: preview tabs (which
 # get a random, single-use URL from the browser, not the server). Must be
 # registered before the SPA catch-all below, which would otherwise claim it.
-# No app-level auth check here: this route is only reachable at all once
-# Cloudflare Access has already required Google SSO login for the whole
-# admin.viziwall.com domain, so the URL can stay clean with no token param.
+# No app login check here: require_cloudflare_access (above) only lets a request in
+# with a valid Cloudflare Access token for a @viziwall.com account, so the URL can
+# stay clean with no token param.
 @app.get("/quote/{quote_number}")
 def view_quotation_by_number(quote_number: str, db: Session = Depends(get_db)):
     quotation = _with_relations(db.query(Quotation)).filter(Quotation.quote_number == quote_number.upper()).first()
