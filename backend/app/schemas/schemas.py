@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator
 
 from app.models import ProjectDocType, QuoteStatus
 
@@ -411,6 +411,7 @@ class ProjectSummaryOut(BaseModel):
     advance_payment_percent: Optional[Decimal] = None
     project_year: Optional[int] = None  # manual year label, not derived from dates
     remaining_payment_amount: Optional[Decimal] = None  # NULL or 0 means fully paid
+    marked_done: bool = False  # marked done by hand (documents not uploaded)
     approved_at: Optional[datetime] = None  # created_at of the earliest approval proof
     steps: list[ProjectStepOut]
     done_count: int
@@ -424,6 +425,15 @@ class ProjectDetailOut(ProjectSummaryOut):
 
 
 class ProjectUpdate(BaseModel):
-    """PATCH body for a project. Only the fields sent are changed; an explicit null clears a field."""
+    """PATCH body for a project. Only the fields sent are changed; an explicit null clears
+    project_year / remaining_payment_amount. marked_done must be true or false (null is rejected)."""
     project_year: Optional[int] = Field(None, ge=2000, le=2100)
     remaining_payment_amount: Optional[Decimal] = Field(None, ge=0)
+    marked_done: Optional[bool] = None  # done by hand; is_done = marked_done OR all steps done
+
+    @field_validator("marked_done")
+    @classmethod
+    def _marked_done_not_null(cls, value: Optional[bool]) -> bool:
+        if value is None:
+            raise ValueError("marked_done must be true or false")
+        return value

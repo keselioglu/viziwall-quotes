@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     Boolean, Column, Date, DateTime, Enum, ForeignKey, Integer, LargeBinary, Numeric, String, Text,
+    false,
 )
 from sqlalchemy.orm import relationship
 
@@ -167,6 +168,9 @@ class Quotation(Base):
     project_year = Column(Integer, nullable=True)
     # Amount still to be paid by the customer; NULL or 0 means fully paid.
     remaining_payment_amount = Column(Numeric(10, 2), nullable=True)
+    # Marks a project done by hand when its documents are not uploaded (e.g. old 2026 projects).
+    # A project counts as done if this is set OR all its required document steps are done.
+    marked_done = Column(Boolean, nullable=False, default=False, server_default=false())
 
     # This quotation's own copy of the Terms & Conditions (see app.pdf.parse_terms for the markup).
     # Copied from a terms template; editing or deleting the template never changes it.

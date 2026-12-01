@@ -108,3 +108,53 @@ def test_put_quotation_persists_and_keeps_fields(db, make_quotation):
     assert stored.event_name == "Renamed"
     assert stored.project_year == 2027
     assert stored.remaining_payment_amount == Decimal("100")
+
+
+def test_marked_done_defaults_to_false(db, make_quotation):
+    q = make_quotation(status=QuoteStatus.approved)
+    db.expire_all()
+    assert db.get(Quotation, q.id).marked_done is False
+    detail = get_project(q.id, db)
+    assert detail["marked_done"] is False
+    assert detail["is_done"] is False  # no documents uploaded
+    summary = next(s for s in list_projects(db) if s["id"] == q.id)
+    assert summary["marked_done"] is False
+    assert summary["is_done"] is False
+
+
+def test_marked_done_makes_project_done_with_missing_steps(db, make_quotation):
+    q = make_quotation(status=QuoteStatus.approved, marked_done=True)
+    detail = get_project(q.id, db)
+    assert detail["marked_done"] is True
+    assert detail["is_done"] is True
+    # Step states and counts still come from the documents.
+    assert detail["done_count"] < detail["required_count"]
+    assert any(s["state"] == "missing" for s in detail["steps"])
+    summary = next(s for s in list_projects(db) if s["id"] == q.id)
+    assert summary["is_done"] is True
+
+
+def test_patch_marked_done_switches_state(db, make_quotation):
+    q = make_quotation(status=QuoteStatus.approved, project_year=2026)
+
+    out = update_project(q.id, ProjectUpdate(marked_done=True), db)
+    assert out["marked_done"] is True
+    assert out["is_done"] is True
+    db.expire_all()
+    stored = db.get(Quotation, q.id)
+    assert stored.marked_done is True
+    assert stored.project_year == 2026  # other fields untouched
+
+    out = update_project(q.id, ProjectUpdate(marked_done=False), db)
+    assert out["marked_done"] is False
+    assert out["is_done"] is False  # back to the document-based state
+    db.expire_all()
+    assert db.get(Quotation, q.id).marked_done is False
+
+
+def test_patch_marked_done_null_is_rejected():
+    with pytest.raises(ValidationError):
+        ProjectUpdate(marked_done=None)
+    with pytest.raises(ValidationError):
+        ProjectUpdate.model_validate({"marked_done": None})
+    assert "marked_done" not in ProjectUpdate(project_year=2026).model_dump(exclude_unset=True)

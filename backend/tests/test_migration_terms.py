@@ -34,7 +34,7 @@ def test_migration_seeds_default_and_backfills_quotations(tmp_path):
         conn.close()
     assert not set(TERMS_COLUMNS) & set(old_columns)
 
-    _alembic(db_path, "upgrade", "head")
+    _alembic(db_path, "upgrade", NEW_REVISION)
 
     conn = sqlite3.connect(db_path)
     try:
@@ -75,4 +75,4 @@ def test_migration_seeds_default_and_backfills_quotations(tmp_path):
     finally:
         conn.close()
     heads = [line for line in _alembic(db_path, "heads").splitlines() if line.strip()]
-    assert len(heads) == 1 and heads[0].startswith(NEW_REVISION)
+    assert len(heads) == 1

@@ -100,11 +100,13 @@ def _build_summaries(db: Session, quotations: list[Quotation]) -> list[dict]:
             "advance_payment_percent": q.advance_payment_percent,
             "project_year": q.project_year,
             "remaining_payment_amount": q.remaining_payment_amount,
+            "marked_done": bool(q.marked_done),
             "approved_at": approved_at.get(q.id),
             "steps": steps,
             "done_count": done_count,
             "required_count": len(required),
-            "is_done": done_count == len(required),
+            # Done when marked done by hand OR all required document steps are done.
+            "is_done": bool(q.marked_done) or done_count == len(required),
         })
     return summaries
 
@@ -144,8 +146,9 @@ def get_project(quotation_id: str, db: Session = Depends(get_db)):
 
 @router.patch("/{quotation_id}", response_model=ProjectDetailOut)
 def update_project(quotation_id: str, body: ProjectUpdate, db: Session = Depends(get_db)):
-    """Edit the project fields (year label, remaining payment). Only the fields sent are changed;
-    an explicit null clears a field."""
+    """Edit the project fields (year label, remaining payment, marked done). Only the fields sent are
+    changed; an explicit null clears project_year / remaining_payment_amount. marked_done cannot be
+    null (the schema rejects it with a 422)."""
     quotation = db.get(Quotation, quotation_id)
     if not quotation or quotation.status != QuoteStatus.approved:
         raise HTTPException(status_code=404, detail="Project not found")
