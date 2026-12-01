@@ -14,6 +14,8 @@ ROWS = [
     ("q-2026-b", "2026-0001", "approved", 2026, 1),
     ("q-exempt-1", "26-200501v2", "approved", 2026, 0),
     ("q-exempt-2", "2026-9029", "approved", 2026, 0),
+    ("q-exempt-3", "26-200501-V2", "approved", 2026, 0),   # stored format: hyphen before the version
+    ("q-exempt-4", "VZW-2026-9029", "approved", 2026, 0),
     ("q-2025", "25-100001", "approved", 2025, 0),
     ("q-no-year", "26-100002", "approved", None, 0),
     ("q-waiting", "26-100003", "waiting", 2026, 0),

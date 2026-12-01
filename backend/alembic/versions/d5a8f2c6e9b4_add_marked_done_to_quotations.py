@@ -21,8 +21,11 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
-# These 2026 projects are still waiting for final payment, so they stay in progress.
+# These 2026 projects are still waiting for final payment, so they stay in progress. Matched without
+# hyphens and case (quote numbers are stored like "26-090102-v2"), so "26-200501v2" also matches
+# "26-200501-V2", and "2026-9029" also matches "VZW-2026-9029".
 EXEMPT_QUOTE_NUMBERS = ('26-200501v2', '2026-9029')
+EXEMPT_KEYS = tuple(q.replace('-', '').lower() for q in EXEMPT_QUOTE_NUMBERS) + ('vzw20269029',)
 
 
 def upgrade() -> None:
@@ -33,10 +36,11 @@ def upgrade() -> None:
     op.get_bind().execute(
         sa.text(
             "UPDATE quotations SET marked_done = :done "
-            "WHERE status = 'approved' AND project_year = 2026 AND quote_number NOT IN :exempt"
+            "WHERE status = 'approved' AND project_year = 2026 "
+            "AND lower(replace(quote_number, '-', '')) NOT IN :exempt"
         ).bindparams(
             sa.bindparam('done', True, type_=sa.Boolean),
-            sa.bindparam('exempt', list(EXEMPT_QUOTE_NUMBERS), expanding=True),
+            sa.bindparam('exempt', list(EXEMPT_KEYS), expanding=True),
         )
     )
 
