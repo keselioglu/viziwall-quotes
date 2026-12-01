@@ -41,6 +41,52 @@
   color: #fff;
 }
 
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.nav-title-row .nav-title {
+  flex: 1;
+}
+
+.nav-toggle {
+  background: none;
+  border: none;
+  color: #b6b8c0;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 10px 8px;
+  border-radius: 6px;
+  line-height: 1;
+}
+
+.nav-toggle:hover {
+  color: #fff;
+  background: #24252b;
+}
+
+.nav-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 12px;
+  padding-left: 4px;
+  border-left: 1px solid #2e2f36;
+}
+
+.sidebar .nav-sub a {
+  padding: 8px 12px 8px 12px;
+  font-size: 13px;
+}
+
 .sidebar-spacer {
   flex: 1;
 }
