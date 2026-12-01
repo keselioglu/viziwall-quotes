@@ -178,6 +178,11 @@ class Quotation(Base):
     pdfs = relationship("QuotationPdf", cascade="all, delete-orphan", order_by="QuotationPdf.created_at.desc()", lazy="select")
     # Project documents (approval proof, invoices, payment proofs). Never eager-loaded (content holds the bytes).
     project_documents = relationship("ProjectDocument", cascade="all, delete-orphan", order_by="ProjectDocument.created_at.desc()", lazy="select")
+    # Drawing images printed above the terms. Never eager-loaded (content holds the bytes).
+    drawings = relationship(
+        "QuotationDrawing", cascade="all, delete-orphan",
+        order_by="(QuotationDrawing.sort_order, QuotationDrawing.created_at)", lazy="select",
+    )
 
     @property
     def subtotal(self):
@@ -263,6 +268,23 @@ class QuotationPdf(Base):
     filename = Column(String, nullable=False)
     content = Column(LargeBinary, nullable=False)
     size_bytes = Column(Integer, nullable=False)
+    created_by_id = Column(String(36), ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    created_by = relationship("User")
+
+
+class QuotationDrawing(Base):
+    """A drawing image (PNG/JPEG/GIF/WEBP) shown in the quotation above the terms."""
+    __tablename__ = "quotation_drawings"
+
+    id = Column(String(36), primary_key=True, default=gen_uuid)
+    quotation_id = Column(String(36), ForeignKey("quotations.id"), nullable=False, index=True)
+    filename = Column(String, nullable=False)
+    content_type = Column(String, nullable=False)
+    content = Column(LargeBinary, nullable=False)
+    size_bytes = Column(Integer, nullable=False)
+    sort_order = Column(Integer, default=0, nullable=False)
     created_by_id = Column(String(36), ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

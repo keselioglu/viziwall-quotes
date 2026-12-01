@@ -75,8 +75,19 @@ def _service_description_headline(quotation) -> str | None:
     return f"End-to-End {joined} Rental and Setup"
 
 
-def render_quotation_html(quotation, product_types=None) -> str:
-    """product_types: list of (key, label) in display order; None falls back to the built-in types."""
+def drawing_data_uris(drawings) -> list[str]:
+    """data: URIs for the quotation's drawings (objects with content_type and content), in order.
+    Items that already are strings (data URIs) are kept as they are."""
+    return [
+        d if isinstance(d, str)
+        else f"data:{d.content_type};base64," + base64.b64encode(d.content).decode("ascii")
+        for d in (drawings or [])
+    ]
+
+
+def render_quotation_html(quotation, product_types=None, drawings=None) -> str:
+    """product_types: list of (key, label) in display order; None falls back to the built-in types.
+    drawings: image data URIs (or QuotationDrawing objects), shown above the terms."""
     template = _env.get_template("quotation.html")
     category_labels, category_order = _category_labels_and_order(quotation, product_types)
     product_names = [
@@ -96,13 +107,14 @@ def render_quotation_html(quotation, product_types=None) -> str:
         logo_data_uri=_LOGO_DATA_URI,
         category_labels=category_labels,
         category_order=category_order,
+        drawings=drawing_data_uris(drawings),
     )
 
 
-def render_quotation_pdf(quotation, product_types=None) -> bytes:
+def render_quotation_pdf(quotation, product_types=None, drawings=None) -> bytes:
     # Imported lazily: WeasyPrint needs native GTK/Pango libs that are only
     # guaranteed present on the Linux deployment target, not on every dev machine.
     from weasyprint import HTML
 
-    html_content = render_quotation_html(quotation, product_types)
+    html_content = render_quotation_html(quotation, product_types, drawings)
     return HTML(string=html_content, base_url=str(TEMPLATES_DIR)).write_pdf()

@@ -327,6 +327,19 @@ class QuotationPdfOut(BaseModel):
     created_by: Optional[UserOut] = None
 
 
+class QuotationDrawingOut(BaseModel):
+    """Metadata of a quotation drawing. The image bytes are only served by the image endpoint."""
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    quotation_id: str
+    filename: str
+    content_type: str
+    size_bytes: int
+    sort_order: int
+    created_at: datetime
+    created_by: Optional[UserOut] = None
+
+
 # --- Approved projects ---
 
 class ProjectDocumentOut(BaseModel):

@@ -4,17 +4,18 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload, load_only
 
 from app.auth import get_current_user
 from app.database import get_db
-from app.models import ProjectDocType, ProjectDocument, Quotation, QuotationPdf, QuoteLineItem, QuoteStatus, User
-from app.pdf import render_quotation_html, render_quotation_pdf
+from app.models import ProjectDocType, ProjectDocument, Quotation, QuotationDrawing, QuotationPdf, QuoteLineItem, QuoteStatus, User
+from app.pdf import drawing_data_uris, render_quotation_html, render_quotation_pdf
 from app.routers.product_types import ordered_product_types
-from app.project_files import read_validated_upload
+from app.project_files import read_validated_image, read_validated_upload
 from app.quote_numbering import base_quote_number, generate_quote_number, generate_version_number
 from app.schemas.schemas import (
-    QuotationCreate, QuotationListOut, QuotationOut, QuotationPdfOut, QuotationUpdate,
+    QuotationCreate, QuotationDrawingOut, QuotationListOut, QuotationOut, QuotationPdfOut, QuotationUpdate,
 )
 
 logger = logging.getLogger(__name__)
@@ -73,6 +74,16 @@ def create_quotation(
         db.add(QuoteLineItem(**item_data, quotation_id=quotation.id, sort_order=item.sort_order or idx))
 
     if source is not None:
+        for drawing in source.drawings:  # the new version keeps the source's drawings
+            db.add(QuotationDrawing(
+                quotation_id=quotation.id,
+                filename=drawing.filename,
+                content_type=drawing.content_type,
+                content=drawing.content,
+                size_bytes=drawing.size_bytes,
+                sort_order=drawing.sort_order,
+                created_by_id=current_user.id,
+            ))
         source.status = QuoteStatus.superseded  # same commit as the new version
 
     db.commit()
@@ -201,7 +212,9 @@ def get_quotation_pdf(quotation_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Quotation not found")
 
     quotation_out = QuotationOut.model_validate(quotation)
-    pdf_bytes = render_quotation_pdf(quotation_out, ordered_product_types(db))
+    pdf_bytes = render_quotation_pdf(
+        quotation_out, ordered_product_types(db), drawing_data_uris(quotation.drawings),
+    )
     filename = f"{quotation.quote_number}.pdf"
     return Response(
         content=pdf_bytes,
@@ -217,7 +230,9 @@ def view_quotation(quotation_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Quotation not found")
 
     quotation_out = QuotationOut.model_validate(quotation)
-    html_content = render_quotation_html(quotation_out, ordered_product_types(db))
+    html_content = render_quotation_html(
+        quotation_out, ordered_product_types(db), drawing_data_uris(quotation.drawings),
+    )
     return Response(content=html_content, media_type="text/html")
 
 
@@ -249,7 +264,9 @@ def _save_pdf_snapshot(db: Session, quotation_id: str, user_id: Optional[str]) -
         raise HTTPException(status_code=404, detail="Quotation not found")
 
     quotation_out = QuotationOut.model_validate(quotation)
-    pdf_bytes = render_quotation_pdf(quotation_out, ordered_product_types(db))
+    pdf_bytes = render_quotation_pdf(
+        quotation_out, ordered_product_types(db), drawing_data_uris(quotation.drawings),
+    )
 
     existing = db.query(QuotationPdf.id).filter(QuotationPdf.quotation_id == quotation_id).count()
     filename = f"{quotation.quote_number}.pdf" if existing == 0 else f"{quotation.quote_number}-v{existing + 1}.pdf"
@@ -320,4 +337,88 @@ def delete_quotation_pdf(quotation_id: str, pdf_id: str, db: Session = Depends(g
     if not pdf:
         raise HTTPException(status_code=404, detail="PDF not found")
     db.delete(pdf)
+    db.commit()
+
+
+# --- Drawings: images shown in the quotation above the terms (bytes live in quotation_drawings.content) ---
+
+def _drawing_metadata_query(db: Session):
+    """Query on QuotationDrawing that never loads the (large) content column."""
+    return db.query(QuotationDrawing).options(
+        load_only(
+            QuotationDrawing.id, QuotationDrawing.quotation_id, QuotationDrawing.filename,
+            QuotationDrawing.content_type, QuotationDrawing.size_bytes, QuotationDrawing.sort_order,
+            QuotationDrawing.created_by_id, QuotationDrawing.created_at,
+        ),
+        joinedload(QuotationDrawing.created_by),
+    )
+
+
+@router.post("/{quotation_id}/drawings", response_model=QuotationDrawingOut, status_code=201)
+def upload_quotation_drawing(
+    quotation_id: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    _ensure_quotation_exists(db, quotation_id)
+    image = read_validated_image(file)
+    max_order = (
+        db.query(func.max(QuotationDrawing.sort_order))
+        .filter(QuotationDrawing.quotation_id == quotation_id)
+        .scalar()
+    )
+    drawing = QuotationDrawing(
+        quotation_id=quotation_id,
+        filename=image.filename,
+        content_type=image.content_type,
+        content=image.content,
+        size_bytes=len(image.content),
+        sort_order=0 if max_order is None else max_order + 1,
+        created_by_id=current_user.id,
+    )
+    db.add(drawing)
+    db.commit()
+    return _drawing_metadata_query(db).filter(QuotationDrawing.id == drawing.id).first()
+
+
+@router.get("/{quotation_id}/drawings", response_model=list[QuotationDrawingOut])
+def list_quotation_drawings(quotation_id: str, db: Session = Depends(get_db)):
+    _ensure_quotation_exists(db, quotation_id)
+    return (
+        _drawing_metadata_query(db)
+        .filter(QuotationDrawing.quotation_id == quotation_id)
+        .order_by(QuotationDrawing.sort_order, QuotationDrawing.created_at)
+        .all()
+    )
+
+
+@router.get("/{quotation_id}/drawings/{drawing_id}")
+def get_quotation_drawing(quotation_id: str, drawing_id: str, db: Session = Depends(get_db)):
+    drawing = (
+        db.query(QuotationDrawing)
+        .filter(QuotationDrawing.id == drawing_id, QuotationDrawing.quotation_id == quotation_id)
+        .first()
+    )
+    if not drawing:
+        raise HTTPException(status_code=404, detail="Drawing not found")
+    # content_type was detected from the bytes at upload, so it is always an image type.
+    return Response(
+        content=drawing.content,
+        media_type=drawing.content_type,
+        headers={"X-Content-Type-Options": "nosniff", "Content-Disposition": "inline"},
+    )
+
+
+@router.delete("/{quotation_id}/drawings/{drawing_id}", status_code=204)
+def delete_quotation_drawing(quotation_id: str, drawing_id: str, db: Session = Depends(get_db)):
+    drawing = (
+        db.query(QuotationDrawing)
+        .options(load_only(QuotationDrawing.id, QuotationDrawing.quotation_id))
+        .filter(QuotationDrawing.id == drawing_id, QuotationDrawing.quotation_id == quotation_id)
+        .first()
+    )
+    if not drawing:
+        raise HTTPException(status_code=404, detail="Drawing not found")
+    db.delete(drawing)
     db.commit()

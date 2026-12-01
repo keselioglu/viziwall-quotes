@@ -12,7 +12,6 @@ from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 PREV_REVISION = "f3a8c6d2b9e1"
-NEW_REVISION = "a6d3f1c9e8b4"
 STEP_SQL = "UPDATE quotations SET project_year = 2026 WHERE status = 'approved' AND project_year IS NULL"
 
 
@@ -96,7 +95,7 @@ def test_migration_sets_year_on_approved_only(tmp_path):
     finally:
         conn.close()
 
-    _alembic(db_path, "downgrade", "-1")
+    _alembic(db_path, "downgrade", PREV_REVISION)
     conn = sqlite3.connect(db_path)
     try:
         cols = _columns(conn, "quotations")
@@ -108,4 +107,3 @@ def test_migration_sets_year_on_approved_only(tmp_path):
     _alembic(db_path, "upgrade", "head")
     heads = [line for line in _alembic(db_path, "heads").splitlines() if line.strip()]
     assert len(heads) == 1
-    assert heads[0].startswith(NEW_REVISION)
