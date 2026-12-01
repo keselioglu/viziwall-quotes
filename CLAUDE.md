@@ -11,6 +11,7 @@ Docker image (frontend built into `static/`), deployed on Railway at admin.viziw
 - `backend/alembic/versions/` — migrations. Every model change needs a new migration.
 - `backend/scripts/` — one-off data import/migration scripts. Do NOT run them.
 - `frontend/src/` — `pages/`, `api/` (axios client + endpoints), `auth/`, `components/`.
+- `scripts/` (repo root) — owner-run local tools, e.g. `backup.ps1` (see Backups).
 
 ## Check commands (run these before committing; all must pass)
 Run from a clean copy of the repo. They use a throwaway SQLite DB, never the real one.
@@ -33,6 +34,22 @@ npm run lint
 There is no automated test suite yet. If you add backend tests, use pytest with a temporary
 SQLite DB (httpx is not installed, so FastAPI's TestClient needs it added to requirements first).
 Lint currently has 2 known warnings (AuthContext.tsx, QuotationEditorPage.tsx); don't add new ones.
+
+## Backups
+- **In-app download**: the Backup page (sidebar) calls the login-protected `GET /api/backup` and
+  downloads `viziwall-backup-<yyyyMMdd-HHmmss>.zip` (manifest + one JSON per table, uploaded files
+  as base64). It holds all customer data: store it securely.
+- **Restore** into a new, EMPTY database only (the script refuses if the target has data), from
+  `backend/`: `python scripts/restore_backup.py <backup.zip> sqlite:///./restored.db --upgrade`
+  (`--upgrade` runs `alembic upgrade head` on the target first; a fresh Postgres URL works too).
+- **Local copy**: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\backup.ps1
+  [-Destination <dir>] [-Keep 30]` runs `git fetch origin` + `git bundle create --all` into
+  `<dest>\code\`, moves `viziwall-backup-*.zip` from `%USERPROFILE%\Downloads` into `<dest>\db\`,
+  keeps the newest `-Keep` files per folder and prints a summary. Default dest:
+  `%USERPROFILE%\ViziwallBackups`. It never reads `backend/.env` / `backend/dev.db` and never
+  touches production. Get the code back from a bundle with `git clone <file>.bundle viziwall-quotes`.
+- **Optional daily schedule** (the owner registers it manually; agents must not):
+  `schtasks /Create /TN "Viziwall Backup" /SC DAILY /ST 18:00 /TR "powershell -NoProfile -ExecutionPolicy Bypass -File C:\Git\viziwall-quotes\scripts\backup.ps1"`
 
 ## Rules
 - Production data lives in Railway Postgres. Never connect to it, never put its URL anywhere.
