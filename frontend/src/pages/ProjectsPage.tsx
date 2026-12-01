@@ -4,10 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { getProjects } from "../api/endpoints";
 import type { ProjectStepState, ProjectSummary } from "../types";
 
-type DoneFilter = "all" | "in_progress" | "done";
+type DoneFilter = "in_progress" | "done";
 
 const FILTERS: { value: DoneFilter; label: string }[] = [
-  { value: "all", label: "All" },
   { value: "in_progress", label: "In progress" },
   { value: "done", label: "Done" },
 ];
@@ -47,6 +46,8 @@ function formatDate(iso: string | null): string {
 export default function ProjectsPage() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<DoneFilter>("in_progress");
+  // Inside "Done": show year tabs listing every project of the selected year.
+  const [showPast, setShowPast] = useState(false);
   // The tab the user clicked; null until they pick one (then the default tab applies).
   const [chosenTab, setChosenTab] = useState<string | null>(null);
 
@@ -73,14 +74,16 @@ export default function ProjectsPage() {
       ? chosenTab
       : (newestYearTab?.key ?? yearTabs[0]?.key ?? null);
 
+  const pastMode = filter === "done" && showPast;
+
   const filtered = useMemo(() => {
     return (projects ?? []).filter((p) => {
-      if (selectedTab !== null && yearTabKey(p) !== selectedTab) return false;
+      // Past projects: all projects (done or not) of the selected year.
+      if (pastMode) return selectedTab === null || yearTabKey(p) === selectedTab;
       if (filter === "done") return p.is_done;
-      if (filter === "in_progress") return !p.is_done;
-      return true;
+      return !p.is_done;
     });
-  }, [projects, filter, selectedTab]);
+  }, [projects, filter, pastMode, selectedTab]);
 
   const totals = useMemo(() => {
     let total = 0;
@@ -98,7 +101,36 @@ export default function ProjectsPage() {
         <h1>Approved Projects</h1>
       </div>
 
-      {yearTabs.length > 0 && (
+      <div className="filter-bar">
+        <div className="toggle-group">
+          {FILTERS.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              className={filter === f.value ? "active" : ""}
+              onClick={() => {
+                setFilter(f.value);
+                setShowPast(false);
+              }}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        {filter === "done" && (
+          <div className="toggle-group">
+            <button
+              type="button"
+              className={showPast ? "active" : ""}
+              onClick={() => setShowPast((v) => !v)}
+            >
+              Past projects
+            </button>
+          </div>
+        )}
+      </div>
+
+      {pastMode && yearTabs.length > 0 && (
         <div className="toggle-group year-tabs">
           {yearTabs.map((t) => (
             <button
@@ -112,21 +144,6 @@ export default function ProjectsPage() {
           ))}
         </div>
       )}
-
-      <div className="filter-bar">
-        <div className="toggle-group">
-          {FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              className={filter === f.value ? "active" : ""}
-              onClick={() => setFilter(f.value)}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-      </div>
 
       {isLoading && <p>Loading...</p>}
       {error && <p className="form-error">Failed to load approved projects.</p>}
