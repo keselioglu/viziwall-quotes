@@ -3,15 +3,18 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import {
-  createEvent, createQuotation, createQuotationPdf, deleteQuotationPdf, downloadQuotationPdf, getCustomers,
-  getEvents, getProducts, getProductTypes, getQuotation, getQuotationPdfs, getQuotations, getTermsTemplates,
-  updateQuotation,
+  createEvent, createQuotation, createQuotationPdf, deleteQuotationDrawing, deleteQuotationPdf, downloadQuotationPdf,
+  DRAWING_ACCEPT, getCustomers, getEvents, getProducts, getProductTypes, getQuotation, getQuotationPdfs, getQuotations,
+  getTermsTemplates, listQuotationDrawings, updateQuotation, uploadQuotationDrawing,
 } from "../api/endpoints";
 import ApprovalProofModal from "../components/ApprovalProofModal";
+import DrawingThumb from "../components/DrawingThumb";
 import { confirmNavigation, setNavGuard } from "../navGuard";
 import { TERMS_FORMAT_HELP } from "../terms";
 import { openQuotationView } from "../viewQuotation";
-import type { Product, ProductType, QuoteLineItemInput, QuoteStatus, QuotationInput } from "../types";
+import type {
+  Product, ProductType, QuoteLineItemInput, QuoteStatus, QuotationDrawing, QuotationInput,
+} from "../types";
 
 const ADD_NEW_EVENT = "__add_new_event__";
 
@@ -90,6 +93,12 @@ export default function QuotationEditorPage() {
     enabled: !isNew,
   });
 
+  const { data: drawings, isLoading: drawingsLoading } = useQuery({
+    queryKey: ["quotation-drawings", id],
+    queryFn: () => listQuotationDrawings(id!),
+    enabled: !isNew,
+  });
+
   const { data: customers } = useQuery({ queryKey: ["customers"], queryFn: () => getCustomers() });
   const { data: products } = useQuery({ queryKey: ["products"], queryFn: () => getProducts() });
   const { data: events } = useQuery({ queryKey: ["events"], queryFn: () => getEvents() });
@@ -131,6 +140,8 @@ export default function QuotationEditorPage() {
   const [items, setItems] = useState<DraftLineItem[]>([newLineItem(FALLBACK_CATEGORY)]);
   const [viewError, setViewError] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [drawingError, setDrawingError] = useState<string | null>(null);
+  const drawingInputRef = useRef<HTMLInputElement>(null);
   // Unsaved-changes tracking: compare the editable form against a baseline taken after load/save.
   // Line item keys are left out so new object references never count as a change.
   const snapshot = useMemo(
@@ -277,6 +288,16 @@ export default function QuotationEditorPage() {
       queryClient.invalidateQueries({ queryKey: ["quotation", id] });
       queryClient.invalidateQueries({ queryKey: ["quotations"] });
     },
+  });
+
+  const uploadDrawingMutation = useMutation({
+    mutationFn: (file: File) => uploadQuotationDrawing(id!, file),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["quotation-drawings", id] }),
+  });
+
+  const deleteDrawingMutation = useMutation({
+    mutationFn: (drawingId: string) => deleteQuotationDrawing(id!, drawingId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["quotation-drawings", id] }),
   });
 
   const deletePdfMutation = useMutation({
@@ -508,6 +529,31 @@ export default function QuotationEditorPage() {
       await deletePdfMutation.mutateAsync(pdfId);
     } catch (err) {
       setPdfError(apiErrorMessage(err, "Failed to delete the PDF."));
+    }
+  }
+
+  async function handleDrawingFiles(files: FileList | null) {
+    const list = files ? Array.from(files) : [];
+    if (drawingInputRef.current) drawingInputRef.current.value = ""; // allow picking the same file again
+    if (!list.length) return;
+    setDrawingError(null);
+    for (const file of list) {
+      try {
+        await uploadDrawingMutation.mutateAsync(file);
+      } catch (err) {
+        setDrawingError(apiErrorMessage(err, `Failed to upload "${file.name}".`));
+        return;
+      }
+    }
+  }
+
+  async function handleDeleteDrawing(drawing: QuotationDrawing) {
+    if (!window.confirm(`Delete drawing "${drawing.filename}"?`)) return;
+    setDrawingError(null);
+    try {
+      await deleteDrawingMutation.mutateAsync(drawing.id);
+    } catch (err) {
+      setDrawingError(apiErrorMessage(err, "Failed to delete the drawing."));
     }
   }
 
@@ -777,6 +823,49 @@ export default function QuotationEditorPage() {
         Notes
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
+
+      <h2 className="section-title">Drawings</h2>
+      {isNew ? (
+        <p className="muted">Save the quotation first to add drawings.</p>
+      ) : (
+        <>
+          <div className="drawings-actions">
+            <button
+              type="button"
+              onClick={() => drawingInputRef.current?.click()}
+              disabled={uploadDrawingMutation.isPending}
+            >
+              {uploadDrawingMutation.isPending ? "Uploading..." : "Upload drawing"}
+            </button>
+            <input
+              ref={drawingInputRef}
+              type="file"
+              accept={DRAWING_ACCEPT}
+              multiple
+              hidden
+              onChange={(e) => handleDrawingFiles(e.target.files)}
+            />
+          </div>
+          {drawingError && <p className="form-error">{drawingError}</p>}
+          {drawingsLoading ? (
+            <p className="muted">Loading...</p>
+          ) : !drawings?.length ? (
+            <p className="muted">No drawings yet.</p>
+          ) : (
+            <div className="drawings-grid">
+              {drawings.map((drawing) => (
+                <DrawingThumb
+                  key={drawing.id}
+                  quotationId={id!}
+                  drawing={drawing}
+                  deleting={deleteDrawingMutation.isPending}
+                  onDelete={handleDeleteDrawing}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
 
       <h2 className="section-title">Terms &amp; Conditions</h2>
       <div className="terms-section">

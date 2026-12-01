@@ -1,7 +1,7 @@
 import { api } from "./client";
 import type {
   Customer, CustomerInput, Event, EventInput, Product, ProductInput, ProductTypeOption, Quotation, QuotationInput,
-  QuotationListItem, QuotationPdf, ProjectDetail, ProjectDocType, ProjectDocument, ProjectSummary,
+  QuotationDrawing, QuotationListItem, QuotationPdf, ProjectDetail, ProjectDocType, ProjectDocument, ProjectSummary,
   TermsTemplate, TermsTemplateInput,
 } from "../types";
 
@@ -135,6 +135,27 @@ async function downloadFile(path: string, filename: string) {
 
 export const downloadQuotationPdf = (id: string, pdfId: string, filename: string) =>
   downloadFile(`/quotations/${id}/pdfs/${pdfId}`, filename);
+
+// --- Quotation drawings (images shown in the quotation above the terms) ---
+
+export const listQuotationDrawings = (id: string) =>
+  api.get<QuotationDrawing[]>(`/quotations/${id}/drawings`).then((r) => r.data);
+
+export function uploadQuotationDrawing(id: string, file: File) {
+  const form = new FormData();
+  form.set("file", file);
+  return api.post<QuotationDrawing>(`/quotations/${id}/drawings`, form).then((r) => r.data);
+}
+
+export const deleteQuotationDrawing = (id: string, drawingId: string) =>
+  api.delete(`/quotations/${id}/drawings/${drawingId}`);
+
+// The image is fetched through axios (Bearer auth), so a plain <img src> to the API would not work.
+export const fetchQuotationDrawingBlob = (id: string, drawingId: string) =>
+  api.get<Blob>(`/quotations/${id}/drawings/${drawingId}`, { responseType: "blob" }).then((r) => r.data);
+
+// Image types the backend accepts for drawings.
+export const DRAWING_ACCEPT = "image/png,image/jpeg,image/gif,image/webp";
 
 // --- Approved projects (id is the quotation id) ---
 

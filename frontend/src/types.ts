@@ -198,6 +198,17 @@ export interface QuotationPdf {
   created_by: User | null;
 }
 
+export interface QuotationDrawing {
+  id: string;
+  quotation_id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  sort_order: number;
+  created_at: string;
+  created_by: User | null;
+}
+
 export type ProjectDocType =
   | "approval_proof"
   | "advance_invoice"
