@@ -14,6 +14,12 @@ export async function login(email: string, password: string): Promise<string> {
   return data.access_token as string;
 }
 
+// Google Workspace SSO: Cloudflare Access already checked the user; the backend verifies its token.
+export async function loginWithCloudflare(): Promise<string> {
+  const { data } = await api.post("/auth/cloudflare");
+  return data.access_token as string;
+}
+
 // --- Customers ---
 
 export const getCustomers = (search?: string) =>

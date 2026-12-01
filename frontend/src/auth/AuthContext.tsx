@@ -1,10 +1,11 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { TOKEN_KEY } from "../api/client";
-import { login as loginRequest } from "../api/endpoints";
+import { login as loginRequest, loginWithCloudflare } from "../api/endpoints";
 
 interface AuthContextValue {
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithSso: () => Promise<void>;
   logout: () => void;
 }
 
@@ -19,13 +20,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsAuthenticated(true);
   }
 
+  async function loginWithSso() {
+    const token = await loginWithCloudflare();
+    localStorage.setItem(TOKEN_KEY, token);
+    setIsAuthenticated(true);
+  }
+
   function logout() {
     localStorage.removeItem(TOKEN_KEY);
     setIsAuthenticated(false);
   }
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, login, logout }}>
+    <AuthContext.Provider value={{ isAuthenticated, login, loginWithSso, logout }}>
       {children}
     </AuthContext.Provider>
   );

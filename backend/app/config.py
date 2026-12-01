@@ -12,6 +12,11 @@ class Settings(BaseSettings):
     company_phone: str = ""
     company_address: str = ""
     company_logo_path: str = ""
+    # Cloudflare Access (Google Workspace) in front of admin.viziwall.com: its signed JWT logs the user in,
+    # so there is no second email/password step. Not secrets: the team domain and the app's AUD tag are public.
+    cf_access_team_domain: str = "proud-cherry-a577.cloudflareaccess.com"
+    cf_access_aud: str = "05abc670fe88ec98044a710c39e29bb0cefe89bb0837a443db37ad36e782fef7"
+    sso_email_domain: str = "viziwall.com"
 
 
 settings = Settings()
