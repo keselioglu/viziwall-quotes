@@ -63,6 +63,7 @@ export default function Layout() {
         <NavLink to="/customers" onClick={guardedNav}>Customers</NavLink>
         <div className="sidebar-spacer" />
         <NavLink to="/archive" onClick={guardedNav}>Archive</NavLink>
+        <NavLink to="/backup" onClick={guardedNav}>Backup</NavLink>
         <button className="logout-btn" onClick={logout}>Log out</button>
       </nav>
       <main className="content">

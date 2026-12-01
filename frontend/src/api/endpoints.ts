@@ -133,6 +133,42 @@ async function downloadFile(path: string, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Filename from a Content-Disposition header (RFC 5987 filename* first, then plain filename).
+function filenameFromDisposition(header: unknown): string | null {
+  if (typeof header !== "string") return null;
+  const star = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(header);
+  if (star) {
+    try {
+      return decodeURIComponent(star[1].trim());
+    } catch {
+      // malformed encoding: fall through to the plain filename
+    }
+  }
+  const plain = /filename\s*=\s*"?([^";]+)"?/.exec(header);
+  return plain ? plain[1].trim() : null;
+}
+
+function timestampedBackupName(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `viziwall-backup-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-`
+    + `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.zip`;
+}
+
+// Full database backup (zip with all tables, including uploaded files and drawings).
+export async function downloadBackup(): Promise<void> {
+  const response = await api.get<Blob>("/backup", { responseType: "blob" });
+  const filename = filenameFromDisposition(response.headers["content-disposition"]) ?? timestampedBackupName();
+  const url = URL.createObjectURL(response.data);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export const downloadQuotationPdf = (id: string, pdfId: string, filename: string) =>
   downloadFile(`/quotations/${id}/pdfs/${pdfId}`, filename);
 
