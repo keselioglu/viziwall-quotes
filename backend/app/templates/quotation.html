@@ -29,6 +29,10 @@
     .totals .total-row td { border-top: 2px solid #0e3055; color: #0e3055; font-weight: 700; font-size: 12pt; padding-top: 8px; }
     .notes { margin-top: 20px; font-size: 9.5pt; color: #444; }
     .notes h3 { font-size: 9pt; text-transform: uppercase; letter-spacing: 0.5px; color: #888; margin-bottom: 6px; }
+    .not-included { margin-top: 20px; font-size: 9.5pt; color: #444; }
+    .not-included h3 { font-size: 9pt; text-transform: uppercase; letter-spacing: 0.5px; color: #888; margin-bottom: 6px; }
+    .not-included ul { margin: 0; padding-left: 20px; }
+    .not-included li { margin-bottom: 3px; }
     .payment-info { padding: 10px 0; margin-top: 12px; font-size: 9.5pt; line-height: 1.5; break-inside: avoid; page-break-inside: avoid; }
     .signature-block { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 24px; break-inside: avoid; page-break-inside: avoid; }
     .signature-line { width: 260px; }
@@ -189,7 +193,7 @@
     </table>
 </div>
 
-{% if quotation.notes %}
+{% if quotation.not_included_items %}<div class="not-included"><h3>Not Included</h3><ul>{% for it in quotation.not_included_items %}<li><strong>{{ it.name|e }}</strong>{% if it.description %} – {{ it.description|e }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}{% if quotation.notes %}
 <div class="notes">
     <h3>Notes</h3>
     <p>{{ quotation.notes }}</p>

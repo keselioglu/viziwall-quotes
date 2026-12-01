@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     Boolean, Column, Date, DateTime, Enum, ForeignKey, Integer, LargeBinary, Numeric, String, Text,
-    false,
+    false, true,
 )
 from sqlalchemy.orm import relationship
 
@@ -185,6 +185,9 @@ class Quotation(Base):
     customer = relationship("Customer", back_populates="quotations")
     created_by = relationship("User")
     line_items = relationship("QuoteLineItem", back_populates="quotation", cascade="all, delete-orphan", order_by="QuoteLineItem.sort_order")
+    not_included_items = relationship(
+        "QuotationNotIncludedItem", cascade="all, delete-orphan", order_by="QuotationNotIncludedItem.sort_order",
+    )
     # Saved PDF snapshots. Never eager-loaded with quotations (the content column holds the bytes).
     pdfs = relationship("QuotationPdf", cascade="all, delete-orphan", order_by="QuotationPdf.created_at.desc()", lazy="select")
     # Project documents (approval proof, invoices, payment proofs). Never eager-loaded (content holds the bytes).
@@ -256,6 +259,33 @@ class TermsTemplate(Base):
     sort_order = Column(Integer, default=0, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class NotIncludedItem(Base):
+    """A reusable "Not Included" item/service. Quotations copy name/description from it (snapshot),
+    so editing or deleting an item never changes an existing quotation."""
+    __tablename__ = "not_included_items"
+
+    id = Column(String(36), primary_key=True, default=gen_uuid)
+    name = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    is_active = Column(Boolean, default=True, server_default=true(), nullable=False)
+    sort_order = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class QuotationNotIncludedItem(Base):
+    """A quotation's own copy of a "Not Included" item."""
+    __tablename__ = "quotation_not_included_items"
+
+    id = Column(String(36), primary_key=True, default=gen_uuid)
+    quotation_id = Column(String(36), ForeignKey("quotations.id"), nullable=False, index=True)
+    # item_id is a plain string (no FK) so a list item can be deleted freely.
+    item_id = Column(String(36), nullable=True)
+    name = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    sort_order = Column(Integer, default=0, nullable=False)
 
 
 class QuoteLineItem(Base):

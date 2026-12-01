@@ -5,11 +5,11 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from sqlalchemy import func
-from sqlalchemy.orm import Session, joinedload, load_only
+from sqlalchemy.orm import Session, joinedload, load_only, selectinload
 
 from app.auth import get_current_user
 from app.database import get_db
-from app.models import ProjectDocType, ProjectDocument, Quotation, QuotationDrawing, QuotationPdf, QuoteLineItem, QuoteStatus, User
+from app.models import ProjectDocType, ProjectDocument, Quotation, QuotationDrawing, QuotationNotIncludedItem, QuotationPdf, QuoteLineItem, QuoteStatus, User
 from app.pdf import drawing_data_uris, render_quotation_html, render_quotation_pdf
 from app.routers.product_types import ordered_product_types
 from app.routers.terms_templates import default_terms_template
@@ -31,7 +31,16 @@ def _with_relations(query):
         joinedload(Quotation.customer),
         joinedload(Quotation.created_by),
         joinedload(Quotation.line_items).joinedload(QuoteLineItem.product),
+        # selectinload: a second joined collection would multiply rows with line_items.
+        selectinload(Quotation.not_included_items),
     )
+
+
+def _add_not_included_items(db: Session, quotation_id: str, items) -> None:
+    """Store a quotation's own copies of its Not Included items (sort_order as for line items)."""
+    for idx, item in enumerate(items):
+        item_data = item.model_dump(exclude={"sort_order"})
+        db.add(QuotationNotIncludedItem(**item_data, quotation_id=quotation_id, sort_order=item.sort_order or idx))
 
 
 def _apply_approval_defaults(quotation: Quotation) -> None:
@@ -57,7 +66,7 @@ def create_quotation(
     if quotation_in.status == QuoteStatus.approved:
         raise HTTPException(status_code=409, detail=APPROVAL_REQUIRES_PROOF)
 
-    data = quotation_in.model_dump(exclude={"line_items", "quote_number"})
+    data = quotation_in.model_dump(exclude={"line_items", "not_included_items", "quote_number"})
     # A quotation created without any terms fields (e.g. by a script) gets the default template's terms.
     # An explicitly sent null/empty terms_content is kept as-is.
     if not {"terms_template_id", "terms_title", "terms_content"} & quotation_in.model_fields_set:
@@ -81,6 +90,7 @@ def create_quotation(
     for idx, item in enumerate(quotation_in.line_items):
         item_data = item.model_dump(exclude={"sort_order"})
         db.add(QuoteLineItem(**item_data, quotation_id=quotation.id, sort_order=item.sort_order or idx))
+    _add_not_included_items(db, quotation.id, quotation_in.not_included_items)
 
     if source is not None:
         for drawing in source.drawings:  # the new version keeps the source's drawings
@@ -129,7 +139,7 @@ def update_quotation(quotation_id: str, quotation_in: QuotationUpdate, db: Sessi
     if not quotation:
         raise HTTPException(status_code=404, detail="Quotation not found")
 
-    update_data = quotation_in.model_dump(exclude_unset=True, exclude={"line_items"})
+    update_data = quotation_in.model_dump(exclude_unset=True, exclude={"line_items", "not_included_items"})
     if update_data.get("status") == QuoteStatus.approved and quotation.status != QuoteStatus.approved:
         raise HTTPException(status_code=409, detail=APPROVAL_REQUIRES_PROOF)
     for field, value in update_data.items():
@@ -146,6 +156,13 @@ def update_quotation(quotation_id: str, quotation_in: QuotationUpdate, db: Sessi
         for idx, item in enumerate(quotation_in.line_items):
             item_data = item.model_dump(exclude={"sort_order"})
             db.add(QuoteLineItem(**item_data, quotation_id=quotation.id, sort_order=item.sort_order or idx))
+
+    if quotation_in.not_included_items is not None:
+        # Same full replace as line items; omitting the field keeps the current items.
+        for item in list(quotation.not_included_items):
+            db.delete(item)
+        db.flush()
+        _add_not_included_items(db, quotation.id, quotation_in.not_included_items)
 
     db.commit()
     return _with_relations(db.query(Quotation)).filter(Quotation.id == quotation_id).first()

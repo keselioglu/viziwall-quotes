@@ -1,7 +1,7 @@
 from app.models.models import (
-    Customer, Event, Product, ProductType, ProductTypeOption, ProjectDocType, ProjectDocument, QuoteLineItem, Quotation, QuotationDrawing, QuotationPdf, QuoteStatus, TermsTemplate, User,
+    Customer, Event, NotIncludedItem, Product, ProductType, ProductTypeOption, ProjectDocType, ProjectDocument, QuoteLineItem, Quotation, QuotationDrawing, QuotationNotIncludedItem, QuotationPdf, QuoteStatus, TermsTemplate, User,
 )
 
 __all__ = [
-    "Customer", "Event", "Product", "ProductType", "ProductTypeOption", "ProjectDocType", "ProjectDocument", "QuoteLineItem", "Quotation", "QuotationDrawing", "QuotationPdf", "QuoteStatus", "TermsTemplate", "User",
+    "Customer", "Event", "NotIncludedItem", "Product", "ProductType", "ProductTypeOption", "ProjectDocType", "ProjectDocument", "QuoteLineItem", "Quotation", "QuotationDrawing", "QuotationNotIncludedItem", "QuotationPdf", "QuoteStatus", "TermsTemplate", "User",
 ]

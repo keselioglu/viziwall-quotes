@@ -11,7 +11,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import Quotation
 from app.pdf import drawing_data_uris, render_quotation_html
-from app.routers import auth_router, customers, events, product_types, products, projects, quotations, terms_templates
+from app.routers import auth_router, customers, events, not_included_items, product_types, products, projects, quotations, terms_templates
 from app.routers.product_types import ordered_product_types
 from app.routers.quotations import _with_relations
 from app.schemas.schemas import QuotationOut
@@ -52,6 +52,7 @@ app.include_router(product_types.router, prefix="/api")
 app.include_router(quotations.router, prefix="/api")
 app.include_router(projects.router, prefix="/api")
 app.include_router(terms_templates.router, prefix="/api")
+app.include_router(not_included_items.router, prefix="/api")
 
 
 @app.get("/health")

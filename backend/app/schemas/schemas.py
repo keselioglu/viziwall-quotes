@@ -135,6 +135,48 @@ class TermsTemplateOut(BaseModel):
     updated_at: datetime
 
 
+# --- Not Included items & services ---
+
+class NotIncludedItemCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+    is_active: bool = True
+
+
+class NotIncludedItemUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    is_active: Optional[bool] = None
+    sort_order: Optional[int] = None
+
+
+class NotIncludedItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    name: str
+    description: Optional[str] = None
+    is_active: bool
+    sort_order: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class QuotationNotIncludedItemBase(BaseModel):
+    item_id: Optional[str] = None  # the list item it was copied from, if any
+    name: str
+    description: Optional[str] = None
+    sort_order: int = 0
+
+
+class QuotationNotIncludedItemCreate(QuotationNotIncludedItemBase):
+    pass
+
+
+class QuotationNotIncludedItemOut(QuotationNotIncludedItemBase):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+
+
 # --- Event ---
 
 class EventBase(BaseModel):
@@ -223,6 +265,7 @@ class QuotationCreate(QuotationBase):
     # (any quote_number above is ignored) and the source is marked superseded.
     previous_version_id: Optional[str] = None
     line_items: list[QuoteLineItemCreate] = []
+    not_included_items: list[QuotationNotIncludedItemCreate] = []
 
 
 class QuotationUpdate(BaseModel):
@@ -251,6 +294,8 @@ class QuotationUpdate(BaseModel):
     terms_title: Optional[str] = None
     terms_content: Optional[str] = None
     line_items: Optional[list[QuoteLineItemCreate]] = None
+    # None/omitted keeps the quotation's items; a list (also []) replaces them all.
+    not_included_items: Optional[list[QuotationNotIncludedItemCreate]] = None
 
 
 class QuotationOut(QuotationBase):
@@ -261,6 +306,7 @@ class QuotationOut(QuotationBase):
     created_at: datetime
     updated_at: datetime
     line_items: list[QuoteLineItemOut] = []
+    not_included_items: list[QuotationNotIncludedItemOut] = []
     customer: CustomerOut
     created_by: Optional[UserOut] = None
 

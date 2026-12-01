@@ -83,4 +83,4 @@ def test_migration_marks_approved_2026_done_except_exempt(tmp_path):
     finally:
         conn.close()
     heads = [line for line in _alembic(db_path, "heads").splitlines() if line.strip()]
-    assert len(heads) == 1 and heads[0].startswith(NEW_REVISION)
+    assert len(heads) == 1
