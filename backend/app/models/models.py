@@ -168,6 +168,13 @@ class Quotation(Base):
     # Amount still to be paid by the customer; NULL or 0 means fully paid.
     remaining_payment_amount = Column(Numeric(10, 2), nullable=True)
 
+    # This quotation's own copy of the Terms & Conditions (see app.pdf.parse_terms for the markup).
+    # Copied from a terms template; editing or deleting the template never changes it.
+    # terms_template_id is a plain string (no FK) so a template can be deleted freely.
+    terms_template_id = Column(String(36), nullable=True)
+    terms_title = Column(String, nullable=True)
+    terms_content = Column(Text, nullable=True)
+
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
@@ -230,6 +237,21 @@ class Quotation(Base):
         if self.advance_payment_percent is None:
             return None
         return self.total * (self.advance_payment_percent / Decimal("100"))
+
+
+class TermsTemplate(Base):
+    """A reusable Terms & Conditions text. Quotations copy title/content from it (snapshot).
+    Exactly one template is the default (is_default=True). content uses the markup of app.pdf.parse_terms."""
+    __tablename__ = "terms_templates"
+
+    id = Column(String(36), primary_key=True, default=gen_uuid)
+    name = Column(String, nullable=False)
+    title = Column(String, nullable=False)
+    content = Column(Text, nullable=False)
+    is_default = Column(Boolean, default=False, nullable=False)
+    sort_order = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
 
 class QuoteLineItem(Base):

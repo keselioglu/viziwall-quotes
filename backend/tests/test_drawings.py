@@ -25,6 +25,8 @@ PNG_BYTES = bytes.fromhex(
     "1f15c4890000000d49444154789c6360000002000001e221bc330000000049454e44ae426082"
 )
 TERMS_HEADING = "LED Screen General Rental Terms"
+# Quotations made by the fixture carry no terms; give them some so the terms section renders.
+TERMS = {"terms_title": "Viziwall - LED Screen General Rental Terms & Conditions", "terms_content": "# 1. Scope\nText."}
 
 
 def _file(name: str, content: bytes, content_type: str = "image/png") -> UploadFile:
@@ -98,7 +100,7 @@ def test_other_image_types_detected(db, user, make_quotation):
 
 
 def test_render_html_with_and_without_drawings(db, user, make_quotation):
-    q = make_quotation()
+    q = make_quotation(**TERMS)
     out = QuotationOut.model_validate(get_quotation(q.id, db))
 
     plain = render_quotation_html(out)
@@ -118,7 +120,7 @@ def test_render_html_with_and_without_drawings(db, user, make_quotation):
 
 
 def test_view_endpoint_shows_drawings(db, user, make_quotation):
-    q = make_quotation()
+    q = make_quotation(**TERMS)
     _upload(db, q.id, user)
     db.expire_all()
     html = view_quotation(q.id, db).body.decode()
@@ -129,7 +131,7 @@ def test_view_endpoint_shows_drawings(db, user, make_quotation):
 def test_quote_by_number_shows_drawings(db, user, make_quotation):
     from app.main import view_quotation_by_number
 
-    q = make_quotation()
+    q = make_quotation(**TERMS)
     q.quote_number = q.quote_number.upper()  # the route looks the number up in upper case
     db.commit()
     _upload(db, q.id, user)
@@ -162,7 +164,7 @@ def test_new_version_copies_drawings(db, user, make_quotation, customer):
 
 def test_migration_creates_drawings_table(tmp_path):
     db_path = tmp_path / "drawings.db"
-    _alembic(db_path, "upgrade", "head")
+    _alembic(db_path, "upgrade", "c2e8d4a7f5b3")
     conn = sqlite3.connect(db_path)
     try:
         cols = {row[1] for row in conn.execute("PRAGMA table_info(quotation_drawings)")}
@@ -172,7 +174,7 @@ def test_migration_creates_drawings_table(tmp_path):
         assert "ix_quotation_drawings_quotation_id" in indexes
     finally:
         conn.close()
-    _alembic(db_path, "downgrade", "-1")
+    _alembic(db_path, "downgrade", "a6d3f1c9e8b4")
     conn = sqlite3.connect(db_path)
     try:
         assert conn.execute(

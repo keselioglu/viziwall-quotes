@@ -106,6 +106,35 @@ class ProductTypeOut(BaseModel):
     product_count: int = 0
 
 
+# --- Terms & Conditions template ---
+
+class TermsTemplateCreate(BaseModel):
+    name: str
+    title: str
+    content: str  # markup: see app.pdf.parse_terms
+    is_default: bool = False
+
+
+class TermsTemplateUpdate(BaseModel):
+    name: Optional[str] = None
+    title: Optional[str] = None
+    content: Optional[str] = None
+    is_default: Optional[bool] = None
+    sort_order: Optional[int] = None
+
+
+class TermsTemplateOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    name: str
+    title: str
+    content: str
+    is_default: bool
+    sort_order: int
+    created_at: datetime
+    updated_at: datetime
+
+
 # --- Event ---
 
 class EventBase(BaseModel):
@@ -183,6 +212,9 @@ class QuotationBase(BaseModel):
     contact_email: Optional[str] = None
     project_year: Optional[int] = None
     remaining_payment_amount: Optional[Decimal] = None
+    terms_template_id: Optional[str] = None
+    terms_title: Optional[str] = None
+    terms_content: Optional[str] = None
 
 
 class QuotationCreate(QuotationBase):
@@ -215,6 +247,9 @@ class QuotationUpdate(BaseModel):
     contact_email: Optional[str] = None
     project_year: Optional[int] = None
     remaining_payment_amount: Optional[Decimal] = None
+    terms_template_id: Optional[str] = None
+    terms_title: Optional[str] = None
+    terms_content: Optional[str] = None
     line_items: Optional[list[QuoteLineItemCreate]] = None
 
 

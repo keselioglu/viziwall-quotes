@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models import ProjectDocType, ProjectDocument, Quotation, QuotationDrawing, QuotationPdf, QuoteLineItem, QuoteStatus, User
 from app.pdf import drawing_data_uris, render_quotation_html, render_quotation_pdf
 from app.routers.product_types import ordered_product_types
+from app.routers.terms_templates import default_terms_template
 from app.project_files import read_validated_image, read_validated_upload
 from app.quote_numbering import base_quote_number, generate_quote_number, generate_version_number
 from app.schemas.schemas import (
@@ -57,6 +58,14 @@ def create_quotation(
         raise HTTPException(status_code=409, detail=APPROVAL_REQUIRES_PROOF)
 
     data = quotation_in.model_dump(exclude={"line_items", "quote_number"})
+    # A quotation created without any terms fields (e.g. by a script) gets the default template's terms.
+    # An explicitly sent null/empty terms_content is kept as-is.
+    if not {"terms_template_id", "terms_title", "terms_content"} & quotation_in.model_fields_set:
+        default_terms = default_terms_template(db)
+        if default_terms is not None:
+            data["terms_template_id"] = default_terms.id
+            data["terms_title"] = default_terms.title
+            data["terms_content"] = default_terms.content
     source = None
     if quotation_in.previous_version_id:
         source = db.get(Quotation, quotation_in.previous_version_id)

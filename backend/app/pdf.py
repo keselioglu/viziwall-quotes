@@ -75,6 +75,41 @@ def _service_description_headline(quotation) -> str | None:
     return f"End-to-End {joined} Rental and Setup"
 
 
+def parse_terms(content: str | None) -> list[dict]:
+    """Parse Terms & Conditions text (quotation.terms_content / terms_templates.content) into blocks.
+
+    The content is plain text (never HTML; the template escapes every piece):
+    - a line starting with '# ' is a section heading (rendered as <h3>);
+    - consecutive lines starting with '- ' form one bullet list (<ul><li>);
+    - any other non-blank line is paragraph text; consecutive ones join (with a space) into one <p>;
+    - blank lines separate blocks.
+
+    Returns a list of {'type': 'heading', 'text': ...}, {'type': 'paragraph', 'text': ...}
+    and {'type': 'list', 'items': [...]}.
+    """
+    blocks: list[dict] = []
+    current: dict | None = None  # the open paragraph or list block, if any
+    for raw in (content or "").splitlines():
+        line = raw.strip()
+        if not line:
+            current = None
+        elif line.startswith("# "):
+            blocks.append({"type": "heading", "text": line[2:].strip()})
+            current = None
+        elif line.startswith("- "):
+            if current is None or current["type"] != "list":
+                current = {"type": "list", "items": []}
+                blocks.append(current)
+            current["items"].append(line[2:].strip())
+        else:
+            if current is None or current["type"] != "paragraph":
+                current = {"type": "paragraph", "text": line}
+                blocks.append(current)
+            else:
+                current["text"] += " " + line
+    return blocks
+
+
 def drawing_data_uris(drawings) -> list[str]:
     """data: URIs for the quotation's drawings (objects with content_type and content), in order.
     Items that already are strings (data URIs) are kept as they are."""
@@ -108,6 +143,7 @@ def render_quotation_html(quotation, product_types=None, drawings=None) -> str:
         category_labels=category_labels,
         category_order=category_order,
         drawings=drawing_data_uris(drawings),
+        terms_blocks=parse_terms(getattr(quotation, "terms_content", None)),
     )
 
 
