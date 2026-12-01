@@ -381,18 +381,34 @@ class QuotationListOut(BaseModel):
     currency: str
     tax_rate_percent: Decimal
     historical_total_amount: Optional[Decimal] = None
+    discount_amount: Optional[Decimal] = None
     created_at: datetime
     customer: CustomerOut
     line_items: list[QuoteLineItemOut] = []
 
     @computed_field
     @property
-    def total(self) -> Decimal:
-        subtotal = sum((li.line_total for li in self.line_items), Decimal("0"))
+    def subtotal(self) -> Decimal:
+        return sum((li.line_total for li in self.line_items), Decimal("0"))
+
+    @computed_field
+    @property
+    def net_total(self) -> Decimal:
+        """Subtotal after the discount, before tax (same as QuotationOut's discounted amount)."""
+        # Historical/imported quotes have no line items — fall back to the recorded total.
         if not self.line_items and self.historical_total_amount is not None:
             return self.historical_total_amount
-        tax_amount = subtotal * (self.tax_rate_percent / Decimal("100"))
-        return subtotal + tax_amount
+        return self.subtotal - (self.discount_amount or Decimal("0"))
+
+    @computed_field
+    @property
+    def total(self) -> Decimal:
+        # Same calculation as QuotationOut.total: (subtotal - discount) + tax on the discounted amount.
+        if not self.line_items and self.historical_total_amount is not None:
+            return self.historical_total_amount
+        discounted = self.subtotal - (self.discount_amount or Decimal("0"))
+        tax_amount = discounted * (self.tax_rate_percent / Decimal("100"))
+        return discounted + tax_amount
 
 
 # --- Saved quotation PDFs ---

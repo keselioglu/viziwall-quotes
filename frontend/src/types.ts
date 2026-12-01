@@ -179,6 +179,9 @@ export interface QuotationListItem {
   event_dates_text: string | null;
   created_at: string;
   customer: Customer;
+  discount_amount: string | null;
+  subtotal: string;
+  net_total: string;
   total: string;
 }
 

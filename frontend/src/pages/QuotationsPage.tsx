@@ -280,6 +280,7 @@ export default function QuotationsPage() {
               <th>Venue</th>
               <th>Event Dates</th>
               <th>Status</th>
+              <th>Net Total</th>
               <th>Total</th>
               <th>Created</th>
               <th></th>
@@ -304,6 +305,12 @@ export default function QuotationsPage() {
                       <option key={s} value={s}>{statusLabels[s]}</option>
                     ))}
                   </select>
+                </td>
+                <td
+                  className="num-cell"
+                  title={Number(q.discount_amount) > 0 ? `Discount: ${Number(q.discount_amount).toFixed(2)}` : undefined}
+                >
+                  {Number(q.net_total).toFixed(2)}
                 </td>
                 <td className="num-cell">{Number(q.total).toFixed(2)}</td>
                 <td>{new Date(q.created_at).toLocaleDateString()}</td>
@@ -356,7 +363,7 @@ export default function QuotationsPage() {
               </tr>
             ))}
             {filteredQuotations.length === 0 && (
-              <tr><td colSpan={9} className="empty-row">No quotations match these filters.</td></tr>
+              <tr><td colSpan={10} className="empty-row">No quotations match these filters.</td></tr>
             )}
           </tbody>
         </table>
