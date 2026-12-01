@@ -106,6 +106,9 @@ export default function QuotationsPage() {
         quotation_date_text: null,
         contact_name: source.contact_name,
         contact_email: source.contact_email,
+        terms_template_id: source.terms_template_id,
+        terms_title: source.terms_title,
+        terms_content: source.terms_content,
         line_items: source.line_items.map((li, idx) => ({
           product_id: li.product_id,
           description: li.description,

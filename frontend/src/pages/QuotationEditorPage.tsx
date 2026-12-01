@@ -4,10 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import {
   createEvent, createQuotation, createQuotationPdf, deleteQuotationPdf, downloadQuotationPdf, getCustomers,
-  getEvents, getProducts, getProductTypes, getQuotation, getQuotationPdfs, getQuotations, updateQuotation,
+  getEvents, getProducts, getProductTypes, getQuotation, getQuotationPdfs, getQuotations, getTermsTemplates,
+  updateQuotation,
 } from "../api/endpoints";
 import ApprovalProofModal from "../components/ApprovalProofModal";
 import { confirmNavigation, setNavGuard } from "../navGuard";
+import { TERMS_FORMAT_HELP } from "../terms";
 import { openQuotationView } from "../viewQuotation";
 import type { Product, ProductType, QuoteLineItemInput, QuoteStatus, QuotationInput } from "../types";
 
@@ -92,6 +94,7 @@ export default function QuotationEditorPage() {
   const { data: products } = useQuery({ queryKey: ["products"], queryFn: () => getProducts() });
   const { data: events } = useQuery({ queryKey: ["events"], queryFn: () => getEvents() });
   const { data: productTypes } = useQuery({ queryKey: ["product-types"], queryFn: () => getProductTypes() });
+  const { data: termsTemplates } = useQuery({ queryKey: ["terms-templates"], queryFn: () => getTermsTemplates() });
   const categories = useMemo(
     () => (productTypes ?? []).map((t) => ({ type: t.key, label: t.label })),
     [productTypes]
@@ -121,6 +124,10 @@ export default function QuotationEditorPage() {
   const [serviceDescription, setServiceDescription] = useState("");
   const [notes, setNotes] = useState("");
   const [validUntil, setValidUntil] = useState("");
+  // The quotation's own copy of the terms: copied from a template, then editable for this quotation only.
+  const [termsTemplateId, setTermsTemplateId] = useState("");
+  const [termsTitle, setTermsTitle] = useState("");
+  const [termsContent, setTermsContent] = useState("");
   const [items, setItems] = useState<DraftLineItem[]>([newLineItem(FALLBACK_CATEGORY)]);
   const [viewError, setViewError] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
@@ -131,7 +138,7 @@ export default function QuotationEditorPage() {
       JSON.stringify({
         customerId, eventId, addingEvent, eventName, eventVenue, eventStart, eventEnd,
         installationDays, status, currency, taxRate, advancePayment, discountAmount, contactName, contactEmail,
-        serviceDescription, notes, validUntil,
+        serviceDescription, notes, validUntil, termsTemplateId, termsTitle, termsContent,
         items: items.map((it) => ({
           product_id: it.product_id,
           description: it.description,
@@ -143,7 +150,7 @@ export default function QuotationEditorPage() {
     [
       customerId, eventId, addingEvent, eventName, eventVenue, eventStart, eventEnd,
       installationDays, status, currency, taxRate, advancePayment, discountAmount, contactName, contactEmail,
-      serviceDescription, notes, validUntil, items,
+      serviceDescription, notes, validUntil, termsTemplateId, termsTitle, termsContent, items,
     ]
   );
   const [baseline, setBaseline] = useState<string | null>(isNew ? snapshot : null);
@@ -190,6 +197,10 @@ export default function QuotationEditorPage() {
     setServiceDescription(source.service_description || "");
     setNotes(source.notes || "");
     setValidUntil(isVersion ? "" : source.valid_until || "");
+    // A new version keeps the source's (possibly edited) terms, not the current default template.
+    setTermsTemplateId(source.terms_template_id ?? "");
+    setTermsTitle(source.terms_title ?? "");
+    setTermsContent(source.terms_content ?? "");
     setItems(
       source.line_items.length
         ? source.line_items.map((li) => ({
@@ -204,6 +215,22 @@ export default function QuotationEditorPage() {
     captureAtTickRef.current = loadCountRef.current;
     setLoadTick(loadCountRef.current);
   }, [existing, versionSource, events, products]);
+
+  // A brand-new quote (no source) starts with the default template's terms, once, when the templates
+  // have loaded. Done during render (not in an effect) so the prefill and the baseline update land together;
+  // the baseline gets the same terms, so the prefill alone does not count as a change.
+  const [termsPrefilled, setTermsPrefilled] = useState(false);
+  if (isNew && !versionOf && !termsPrefilled && termsTemplates) {
+    setTermsPrefilled(true);
+    const template = termsTemplates.find((t) => t.is_default) ?? termsTemplates[0];
+    if (template) {
+      const terms = { termsTemplateId: template.id, termsTitle: template.title, termsContent: template.content };
+      setTermsTemplateId(terms.termsTemplateId);
+      setTermsTitle(terms.termsTitle);
+      setTermsContent(terms.termsContent);
+      setBaseline((prev) => (prev === null ? prev : JSON.stringify({ ...JSON.parse(prev), ...terms })));
+    }
+  }
 
   useEffect(() => {
     if (captureAtTickRef.current === null || captureAtTickRef.current !== loadTick) return;
@@ -289,6 +316,25 @@ export default function QuotationEditorPage() {
     setEventEnd(event.default_end_date || "");
   }
 
+  function pickTermsTemplate(selection: string) {
+    const template = termsTemplates?.find((t) => t.id === selection);
+    if (!template) {
+      // "Custom": keep the current text, just unlink it from any template.
+      setTermsTemplateId("");
+      return;
+    }
+    const current = termsTemplates?.find((t) => t.id === termsTemplateId);
+    const edited =
+      termsContent.trim() !== "" &&
+      (termsContent !== (current?.content ?? "") || termsTitle !== (current?.title ?? ""));
+    if (edited && !confirm("The terms text was edited for this quotation. Replace it with the selected template?")) {
+      return;
+    }
+    setTermsTemplateId(template.id);
+    setTermsTitle(template.title);
+    setTermsContent(template.content);
+  }
+
   function pickProduct(key: string, productId: string) {
     const product = products?.find((p) => p.id === productId);
     if (!product) {
@@ -363,6 +409,9 @@ export default function QuotationEditorPage() {
       quotation_date_text: existing?.quotation_date_text ?? null,
       contact_name: contactName.trim() || null,
       contact_email: contactEmail.trim() || null,
+      terms_template_id: termsTemplateId || null,
+      terms_title: termsTitle.trim() || null,
+      terms_content: termsContent.trim() ? termsContent : null,
       ...(isNew && versionOf ? { previous_version_id: versionOf } : {}),
       line_items: items
         .filter((it) => it.description.trim() || it.product_id || parseFloat(it.unit_price) !== 0)
@@ -728,6 +777,35 @@ export default function QuotationEditorPage() {
         Notes
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
+
+      <h2 className="section-title">Terms &amp; Conditions</h2>
+      <div className="terms-section">
+        <label>
+          Template
+          <select value={termsTemplateId} onChange={(e) => pickTermsTemplate(e.target.value)}>
+            <option value="">(Custom / no template)</option>
+            {termsTemplates?.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}{t.is_default ? " (default)" : ""}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Title
+          <input value={termsTitle} onChange={(e) => setTermsTitle(e.target.value)} />
+        </label>
+        <label>
+          Content
+          <textarea
+            className="terms-content-input"
+            value={termsContent}
+            onChange={(e) => setTermsContent(e.target.value)}
+          />
+        </label>
+        <p className="field-hint">
+          These terms are for this quotation only: changes here do not affect the template. Leave the content
+          empty to show no terms. {TERMS_FORMAT_HELP}
+        </p>
+      </div>
 
       {!isNew && (
         <>

@@ -2,6 +2,7 @@ import { api } from "./client";
 import type {
   Customer, CustomerInput, Event, EventInput, Product, ProductInput, ProductTypeOption, Quotation, QuotationInput,
   QuotationListItem, QuotationPdf, ProjectDetail, ProjectDocType, ProjectDocument, ProjectSummary,
+  TermsTemplate, TermsTemplateInput,
 } from "../types";
 
 export async function login(email: string, password: string): Promise<string> {
@@ -59,6 +60,20 @@ export const createProductType = (label: string) =>
 
 export const deleteProductType = (key: string) =>
   api.delete(`/product-types/${encodeURIComponent(key)}`);
+
+// --- Terms & Conditions templates ---
+
+export const getTermsTemplates = () =>
+  api.get<TermsTemplate[]>("/terms-templates").then((r) => r.data);
+
+export const createTermsTemplate = (input: TermsTemplateInput) =>
+  api.post<TermsTemplate>("/terms-templates", input).then((r) => r.data);
+
+export const updateTermsTemplate = (id: string, input: Partial<TermsTemplateInput>) =>
+  api.put<TermsTemplate>(`/terms-templates/${encodeURIComponent(id)}`, input).then((r) => r.data);
+
+export const deleteTermsTemplate = (id: string) =>
+  api.delete(`/terms-templates/${encodeURIComponent(id)}`);
 
 // --- Events ---
 

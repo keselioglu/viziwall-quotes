@@ -67,6 +67,26 @@ export interface Event {
 
 export type EventInput = Omit<Event, "id" | "created_at" | "updated_at">;
 
+// Terms & Conditions template. Content markup: '# ' heading, '- ' bullet, blank line = new paragraph.
+export interface TermsTemplate {
+  id: string;
+  name: string;
+  title: string;
+  content: string;
+  is_default: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TermsTemplateInput {
+  name: string;
+  title: string;
+  content: string;
+  is_default?: boolean;
+  sort_order?: number;
+}
+
 export interface QuoteLineItem {
   id: string;
   product_id: string | null;
@@ -103,6 +123,10 @@ export interface Quotation {
   quotation_date_text: string | null;
   contact_name: string | null;
   contact_email: string | null;
+  // The quotation's own copy of the terms (copied from a template, then editable per quotation).
+  terms_template_id: string | null;
+  terms_title: string | null;
+  terms_content: string | null;
   created_at: string;
   updated_at: string;
   line_items: QuoteLineItem[];
@@ -150,6 +174,9 @@ export interface QuotationInput {
   quotation_date_text: string | null;
   contact_name: string | null;
   contact_email: string | null;
+  terms_template_id: string | null;
+  terms_title: string | null;
+  terms_content: string | null;
   // Set when creating a new version of that quotation (backend numbers it <base>-V<n>).
   previous_version_id?: string | null;
   line_items: QuoteLineItemInput[];
