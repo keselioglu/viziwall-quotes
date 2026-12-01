@@ -219,6 +219,7 @@ export interface ProjectSummary {
   done_count: number;
   required_count: number;
   is_done: boolean;
+  marked_done: boolean;
 }
 
 export interface ProjectDetail extends ProjectSummary {

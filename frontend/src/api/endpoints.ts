@@ -130,7 +130,7 @@ export const getProject = (id: string) =>
 
 export const updateProject = (
   id: string,
-  data: { project_year?: number | null; remaining_payment_amount?: number | null },
+  data: { project_year?: number | null; remaining_payment_amount?: number | null; marked_done?: boolean },
 ) => api.patch<ProjectDetail>(`/projects/${id}`, data).then((r) => r.data);
 
 export function uploadProjectDocument(id: string, docType: ProjectDocType, file: File, note?: string) {

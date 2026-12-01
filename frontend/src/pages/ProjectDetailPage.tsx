@@ -236,6 +236,16 @@ export default function ProjectDetailPage() {
     onError: (err) => setMessage(apiErrorMessage(err, "Failed to save the project year and payment.")),
   });
 
+  const markDoneMutation = useMutation({
+    mutationFn: (markedDone: boolean) => updateProject(id!, { marked_done: markedDone }),
+    onSuccess: (_data, markedDone) => {
+      // Prefix match: covers the list and ["projects", id].
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      setMessage(markedDone ? "Project marked as done." : "Project reopened.");
+    },
+    onError: (err) => setMessage(apiErrorMessage(err, "Failed to change the done state.")),
+  });
+
   function handleSaveMeta(data: { project_year: number | null; remaining_payment_amount: number | null }) {
     setMessage(null);
     updateProjectMutation.mutate(data);
@@ -363,6 +373,19 @@ export default function ProjectDetailPage() {
           <span className={`status-badge ${project.is_done ? "status-accepted" : "status-waiting"}`}>
             {project.is_done ? "Done" : "In progress"}
           </span>
+          {project.marked_done && project.done_count < project.required_count && (
+            <span className="muted">(marked by hand)</span>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setMessage(null);
+              markDoneMutation.mutate(!project.marked_done);
+            }}
+            disabled={markDoneMutation.isPending}
+          >
+            {project.marked_done ? "Reopen" : "Mark as done"}
+          </button>
           <Link to="/projects">← All projects</Link>
         </div>
       </div>

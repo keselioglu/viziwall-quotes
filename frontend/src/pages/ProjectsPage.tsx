@@ -46,7 +46,7 @@ function formatDate(iso: string | null): string {
 
 export default function ProjectsPage() {
   const navigate = useNavigate();
-  const [filter, setFilter] = useState<DoneFilter>("all");
+  const [filter, setFilter] = useState<DoneFilter>("in_progress");
   // The tab the user clicked; null until they pick one (then the default tab applies).
   const [chosenTab, setChosenTab] = useState<string | null>(null);
 
@@ -59,20 +59,19 @@ export default function ProjectsPage() {
     const list = projects ?? [];
     const years = Array.from(
       new Set(list.map((p) => p.project_year).filter((y): y is number => y !== null)),
-    ).sort((a, b) => b - a);
+    ).sort((a, b) => a - b); // oldest year on the left, newer years added to the right
     const tabs = years.map((y) => ({ key: String(y), label: String(y) }));
     if (list.some((p) => p.project_year === null)) tabs.push({ key: NO_YEAR_TAB, label: "No year" });
     return tabs;
   }, [projects]);
 
   // Derived, so the selection stays valid when the data changes (no state syncing effect).
-  const currentYearKey = String(new Date().getFullYear());
+  // Default: the newest year tab (rightmost numeric one), else the first tab.
+  const newestYearTab = [...yearTabs].reverse().find((t) => t.key !== NO_YEAR_TAB);
   const selectedTab =
     chosenTab !== null && yearTabs.some((t) => t.key === chosenTab)
       ? chosenTab
-      : yearTabs.some((t) => t.key === currentYearKey)
-        ? currentYearKey
-        : (yearTabs[0]?.key ?? null);
+      : (newestYearTab?.key ?? yearTabs[0]?.key ?? null);
 
   const filtered = useMemo(() => {
     return (projects ?? []).filter((p) => {
