@@ -1,6 +1,6 @@
 import { api } from "./client";
 import type {
-  Customer, CustomerInput, Event, EventInput, Product, ProductInput, ProductTypeOption, Quotation, QuotationInput,
+  Customer, CustomerInput, Event, EventInput, NotIncludedItem, NotIncludedItemInput, Product, ProductInput, ProductTypeOption, Quotation, QuotationInput,
   QuotationDrawing, QuotationListItem, QuotationPdf, ProjectDetail, ProjectDocType, ProjectDocument, ProjectSummary,
   TermsTemplate, TermsTemplateInput,
 } from "../types";
@@ -86,6 +86,20 @@ export const updateEvent = (id: string, input: Partial<EventInput>) =>
   api.put<Event>(`/events/${id}`, input).then((r) => r.data);
 
 export const deleteEvent = (id: string) => api.delete(`/events/${id}`);
+
+// --- Not Included items & services (reusable list; quotations keep their own copies) ---
+
+export const getNotIncludedItems = (includeInactive = false) =>
+  api.get<NotIncludedItem[]>("/not-included-items", { params: { include_inactive: includeInactive } })
+    .then((r) => r.data);
+
+export const createNotIncludedItem = (input: NotIncludedItemInput) =>
+  api.post<NotIncludedItem>("/not-included-items", input).then((r) => r.data);
+
+export const updateNotIncludedItem = (id: string, input: Partial<NotIncludedItemInput>) =>
+  api.put<NotIncludedItem>(`/not-included-items/${id}`, input).then((r) => r.data);
+
+export const deleteNotIncludedItem = (id: string) => api.delete(`/not-included-items/${id}`);
 
 // --- Quotations ---
 

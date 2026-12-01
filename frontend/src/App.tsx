@@ -15,6 +15,7 @@ import ProjectDetailPage from "./pages/ProjectDetailPage";
 import QuotationEditorPage from "./pages/QuotationEditorPage";
 import SchedulePage from "./pages/SchedulePage";
 import TermsPage from "./pages/TermsPage";
+import NotIncludedItemsPage from "./pages/NotIncludedItemsPage";
 import "./app.css";
 
 const queryClient = new QueryClient();
@@ -45,6 +46,7 @@ export default function App() {
               <Route path="/customers" element={<CustomersPage />} />
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/terms" element={<TermsPage />} />
+              <Route path="/not-included" element={<NotIncludedItemsPage />} />
             </Route>
           </Routes>
         </BrowserRouter>

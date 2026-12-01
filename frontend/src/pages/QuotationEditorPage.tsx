@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import {
   createEvent, createQuotation, createQuotationPdf, deleteQuotationDrawing, deleteQuotationPdf, downloadQuotationPdf,
-  DRAWING_ACCEPT, getCustomers, getEvents, getProducts, getProductTypes, getQuotation, getQuotationPdfs, getQuotations,
+  DRAWING_ACCEPT, getCustomers, getEvents, getNotIncludedItems, getProducts, getProductTypes, getQuotation, getQuotationPdfs, getQuotations,
   getTermsTemplates, listQuotationDrawings, updateQuotation, uploadQuotationDrawing,
 } from "../api/endpoints";
 import ApprovalProofModal from "../components/ApprovalProofModal";
@@ -20,6 +20,14 @@ const ADD_NEW_EVENT = "__add_new_event__";
 
 // Used as the default line-item category until the product types have loaded.
 const FALLBACK_CATEGORY: ProductType = "led_wall";
+
+// A "Not Included" row: a copy of a list item (item_id) or a custom row. No quantity/price, no effect on totals.
+interface DraftNotIncludedItem {
+  key: string;
+  item_id: string | null;
+  name: string;
+  description: string;
+}
 
 interface DraftLineItem extends QuoteLineItemInput {
   key: string;
@@ -104,6 +112,10 @@ export default function QuotationEditorPage() {
   const { data: events } = useQuery({ queryKey: ["events"], queryFn: () => getEvents() });
   const { data: productTypes } = useQuery({ queryKey: ["product-types"], queryFn: () => getProductTypes() });
   const { data: termsTemplates } = useQuery({ queryKey: ["terms-templates"], queryFn: () => getTermsTemplates() });
+  const { data: notIncludedList } = useQuery({
+    queryKey: ["not-included-items", false],
+    queryFn: () => getNotIncludedItems(false),
+  });
   const categories = useMemo(
     () => (productTypes ?? []).map((t) => ({ type: t.key, label: t.label })),
     [productTypes]
@@ -138,6 +150,7 @@ export default function QuotationEditorPage() {
   const [termsTitle, setTermsTitle] = useState("");
   const [termsContent, setTermsContent] = useState("");
   const [items, setItems] = useState<DraftLineItem[]>([newLineItem(FALLBACK_CATEGORY)]);
+  const [notIncluded, setNotIncluded] = useState<DraftNotIncludedItem[]>([]);
   const [viewError, setViewError] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [drawingError, setDrawingError] = useState<string | null>(null);
@@ -157,11 +170,12 @@ export default function QuotationEditorPage() {
           unit_price: it.unit_price,
           category: it.category,
         })),
+        notIncluded: notIncluded.map((it) => ({ item_id: it.item_id, name: it.name, description: it.description })),
       }),
     [
       customerId, eventId, addingEvent, eventName, eventVenue, eventStart, eventEnd,
       installationDays, status, currency, taxRate, advancePayment, discountAmount, contactName, contactEmail,
-      serviceDescription, notes, validUntil, termsTemplateId, termsTitle, termsContent, items,
+      serviceDescription, notes, validUntil, termsTemplateId, termsTitle, termsContent, items, notIncluded,
     ]
   );
   const [baseline, setBaseline] = useState<string | null>(isNew ? snapshot : null);
@@ -220,6 +234,14 @@ export default function QuotationEditorPage() {
             category: products?.find((p) => p.id === li.product_id)?.product_type ?? defaultCategoryRef.current,
           }))
         : [newLineItem(defaultCategoryRef.current)]
+    );
+    setNotIncluded(
+      (source.not_included_items ?? []).map((it) => ({
+        key: isVersion ? crypto.randomUUID() : it.id,
+        item_id: it.item_id,
+        name: it.name,
+        description: it.description ?? "",
+      }))
     );
     // Take the baseline once the loaded values have rendered (loadTick forces this even when unchanged).
     loadCountRef.current += 1;
@@ -315,6 +337,27 @@ export default function QuotationEditorPage() {
 
   function addItem(category: ProductType) {
     setItems((prev) => [...prev, newLineItem(category)]);
+  }
+
+  function addNotIncludedFromList(itemId: string) {
+    const item = notIncludedList?.find((it) => it.id === itemId);
+    if (!item) return;
+    setNotIncluded((prev) => [
+      ...prev,
+      { key: crypto.randomUUID(), item_id: item.id, name: item.name, description: item.description ?? "" },
+    ]);
+  }
+
+  function addCustomNotIncluded() {
+    setNotIncluded((prev) => [...prev, { key: crypto.randomUUID(), item_id: null, name: "", description: "" }]);
+  }
+
+  function updateNotIncluded(key: string, patch: Partial<DraftNotIncludedItem>) {
+    setNotIncluded((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)));
+  }
+
+  function removeNotIncluded(key: string) {
+    setNotIncluded((prev) => prev.filter((it) => it.key !== key));
   }
 
   function pickEvent(selection: string) {
@@ -441,6 +484,14 @@ export default function QuotationEditorPage() {
           description: it.description,
           quantity: it.quantity,
           unit_price: it.unit_price,
+          sort_order: idx,
+        })),
+      not_included_items: notIncluded
+        .filter((it) => it.name.trim())
+        .map((it, idx) => ({
+          item_id: it.item_id,
+          name: it.name.trim(),
+          description: it.description.trim() || null,
           sort_order: idx,
         })),
     };
@@ -817,6 +868,53 @@ export default function QuotationEditorPage() {
         {advance !== null && (
           <div><span>Advance Payment ({advancePayment}%)</span><span>{advance.toFixed(2)} {currency}</span></div>
         )}
+      </div>
+
+      <h2 className="section-title">Not Included</h2>
+      <div className="not-included-section">
+        {notIncluded.length > 0 && (
+          <table className="data-table not-included-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Description</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {notIncluded.map((it) => (
+                <tr key={it.key}>
+                  <td className="col-product">
+                    <input
+                      value={it.name}
+                      placeholder="Name"
+                      onChange={(e) => updateNotIncluded(it.key, { name: e.target.value })}
+                    />
+                  </td>
+                  <td className="col-description">
+                    <input
+                      value={it.description}
+                      placeholder="Description (optional)"
+                      onChange={(e) => updateNotIncluded(it.key, { description: e.target.value })}
+                    />
+                  </td>
+                  <td>
+                    <button className="danger" onClick={() => removeNotIncluded(it.key)}>×</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <div className="not-included-actions">
+          <select value="" onChange={(e) => addNotIncludedFromList(e.target.value)}>
+            <option value="">Add from list...</option>
+            {notIncludedList?.map((it) => (
+              <option key={it.id} value={it.id}>{it.name}</option>
+            ))}
+          </select>
+          <button type="button" onClick={addCustomNotIncluded}>+ Add custom item</button>
+        </div>
       </div>
 
       <label className="notes-field">

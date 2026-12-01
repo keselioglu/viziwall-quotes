@@ -55,6 +55,7 @@ export default function Layout() {
               <NavLink to="/products" onClick={guardedNav}>Products</NavLink>
               <NavLink to="/events" onClick={guardedNav}>Events</NavLink>
               <NavLink to="/terms" onClick={guardedNav}>Terms &amp; Conditions</NavLink>
+              <NavLink to="/not-included" onClick={guardedNav}>Not Included Items &amp; Services</NavLink>
             </div>
           )}
         </div>

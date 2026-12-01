@@ -997,3 +997,22 @@ textarea.terms-content-input {
   white-space: nowrap;
   font-size: 13px;
 }
+
+.not-included-section {
+  margin-bottom: 20px;
+}
+
+.not-included-table {
+  margin-bottom: 10px;
+}
+
+.not-included-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.not-included-actions select {
+  width: auto;
+  min-width: 220px;
+}

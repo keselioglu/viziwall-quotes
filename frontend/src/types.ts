@@ -87,6 +87,33 @@ export interface TermsTemplateInput {
   sort_order?: number;
 }
 
+// Reusable "Not Included" list item; quotations keep their own copies (QuotationNotIncludedItem).
+export interface NotIncludedItem {
+  id: string;
+  name: string;
+  description: string | null;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NotIncludedItemInput {
+  name: string;
+  description: string | null;
+  is_active: boolean;
+}
+
+export interface QuotationNotIncludedItem {
+  id: string;
+  item_id: string | null;
+  name: string;
+  description: string | null;
+  sort_order: number;
+}
+
+export type QuotationNotIncludedItemInput = Omit<QuotationNotIncludedItem, "id">;
+
 export interface QuoteLineItem {
   id: string;
   product_id: string | null;
@@ -130,6 +157,7 @@ export interface Quotation {
   created_at: string;
   updated_at: string;
   line_items: QuoteLineItem[];
+  not_included_items: QuotationNotIncludedItem[];
   customer: Customer;
   subtotal: string;
   tax_amount: string;
@@ -180,6 +208,7 @@ export interface QuotationInput {
   // Set when creating a new version of that quotation (backend numbers it <base>-V<n>).
   previous_version_id?: string | null;
   line_items: QuoteLineItemInput[];
+  not_included_items: QuotationNotIncludedItemInput[];
 }
 
 export interface User {

@@ -116,6 +116,12 @@ export default function QuotationsPage() {
           unit_price: li.unit_price,
           sort_order: idx,
         })),
+        not_included_items: (source.not_included_items ?? []).map((it, idx) => ({
+          item_id: it.item_id,
+          name: it.name,
+          description: it.description,
+          sort_order: idx,
+        })),
       };
       return createQuotation(input);
     },
