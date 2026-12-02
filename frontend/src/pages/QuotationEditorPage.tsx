@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
@@ -50,6 +51,44 @@ function formatDateTime(iso: string): string {
 
 function formatSize(bytes: number): string {
   return `${(bytes / 1024).toFixed(1)} KB`;
+}
+
+// Move up / move down / remove buttons at the end of an editor row.
+function RowActions({ isFirst, isLast, onMove, onRemove }: {
+  isFirst: boolean;
+  isLast: boolean;
+  onMove: (direction: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  function move(e: MouseEvent<HTMLButtonElement>, direction: -1 | 1) {
+    // React may move this row's DOM node, which drops the focus: give it back (keyboard users).
+    const button = e.currentTarget;
+    const hadFocus = document.activeElement === button;
+    onMove(direction);
+    if (hadFocus) {
+      requestAnimationFrame(() => {
+        if (!button.disabled && document.activeElement !== button) button.focus();
+      });
+    }
+  }
+
+  return (
+    <div className="row-move-actions">
+      <button
+        type="button" className="move-btn" title="Move up" aria-label="Move up"
+        disabled={isFirst} onClick={(e) => move(e, -1)}
+      >
+        ↑
+      </button>
+      <button
+        type="button" className="move-btn" title="Move down" aria-label="Move down"
+        disabled={isLast} onClick={(e) => move(e, 1)}
+      >
+        ↓
+      </button>
+      <button className="danger" onClick={onRemove}>×</button>
+    </div>
+  );
 }
 
 function newLineItem(category: ProductType): DraftLineItem {
@@ -335,6 +374,21 @@ export default function QuotationEditorPage() {
     setItems((prev) => prev.filter((it) => it.key !== key));
   }
 
+  // Swap a line item with its nearest neighbour of the same category (one table on screen, one group in
+  // the PDF). Items of other categories keep their positions, and buildInput saves the array order.
+  function moveItem(key: string, direction: -1 | 1) {
+    setItems((prev) => {
+      const from = prev.findIndex((it) => it.key === key);
+      if (from === -1) return prev;
+      let to = from + direction;
+      while (to >= 0 && to < prev.length && prev[to].category !== prev[from].category) to += direction;
+      if (to < 0 || to >= prev.length) return prev;
+      const next = [...prev];
+      [next[from], next[to]] = [next[to], next[from]];
+      return next;
+    });
+  }
+
   function addItem(category: ProductType) {
     setItems((prev) => [...prev, newLineItem(category)]);
   }
@@ -358,6 +412,17 @@ export default function QuotationEditorPage() {
 
   function removeNotIncluded(key: string) {
     setNotIncluded((prev) => prev.filter((it) => it.key !== key));
+  }
+
+  function moveNotIncluded(key: string, direction: -1 | 1) {
+    setNotIncluded((prev) => {
+      const from = prev.findIndex((it) => it.key === key);
+      const to = from + direction;
+      if (from === -1 || to < 0 || to >= prev.length) return prev;
+      const next = [...prev];
+      [next[from], next[to]] = [next[to], next[from]];
+      return next;
+    });
   }
 
   function pickEvent(selection: string) {
@@ -798,11 +863,11 @@ export default function QuotationEditorPage() {
                     <th>Qty</th>
                     <th>Unit Price</th>
                     <th>Line Total</th>
-                    <th></th>
+                    <th className="col-actions"></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {categoryItems.map((item) => {
+                  {categoryItems.map((item, idx) => {
                     const qty = parseFloat(item.quantity) || 0;
                     const price = parseFloat(item.unit_price) || 0;
                     const lineTotal = qty * price;
@@ -844,8 +909,13 @@ export default function QuotationEditorPage() {
                           />
                         </td>
                         <td className="num-cell">{lineTotal.toFixed(2)} {currency}</td>
-                        <td>
-                          <button className="danger" onClick={() => removeItem(item.key)}>×</button>
+                        <td className="col-actions">
+                          <RowActions
+                            isFirst={idx === 0}
+                            isLast={idx === categoryItems.length - 1}
+                            onMove={(direction) => moveItem(item.key, direction)}
+                            onRemove={() => removeItem(item.key)}
+                          />
                         </td>
                       </tr>
                     );
@@ -878,11 +948,11 @@ export default function QuotationEditorPage() {
               <tr>
                 <th>Name</th>
                 <th>Description</th>
-                <th></th>
+                <th className="col-actions"></th>
               </tr>
             </thead>
             <tbody>
-              {notIncluded.map((it) => (
+              {notIncluded.map((it, idx) => (
                 <tr key={it.key}>
                   <td className="col-product">
                     <input
@@ -898,8 +968,13 @@ export default function QuotationEditorPage() {
                       onChange={(e) => updateNotIncluded(it.key, { description: e.target.value })}
                     />
                   </td>
-                  <td>
-                    <button className="danger" onClick={() => removeNotIncluded(it.key)}>×</button>
+                  <td className="col-actions">
+                    <RowActions
+                      isFirst={idx === 0}
+                      isLast={idx === notIncluded.length - 1}
+                      onMove={(direction) => moveNotIncluded(it.key, direction)}
+                      onRemove={() => removeNotIncluded(it.key)}
+                    />
                   </td>
                 </tr>
               ))}

@@ -725,6 +725,37 @@ button.danger:hover {
   width: 38%;
 }
 
+/* Move up / move down / remove buttons of a line item or Not Included row: one compact line. */
+.line-items-table .col-actions,
+.not-included-table .col-actions {
+  width: 130px;
+  white-space: nowrap;
+}
+
+.row-move-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.row-move-actions button {
+  padding: 4px 8px;
+  line-height: 1.2;
+}
+
+.row-move-actions button.move-btn {
+  background: #fff;
+  color: #444;
+  border: 1px solid #d0d5dd;
+}
+
+.row-move-actions button.move-btn:hover:not(:disabled) {
+  background: #f2f4f7;
+}
+
+.row-move-actions button.move-btn:disabled {
+  opacity: 0.35;
+}
+
 .num-input {
   width: 70px !important;
   text-align: right;
