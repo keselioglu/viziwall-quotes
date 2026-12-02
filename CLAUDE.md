@@ -35,6 +35,27 @@ There is no automated test suite yet. If you add backend tests, use pytest with 
 SQLite DB (httpx is not installed, so FastAPI's TestClient needs it added to requirements first).
 Lint currently has 2 known warnings (AuthContext.tsx, QuotationEditorPage.tsx); don't add new ones.
 
+## Health checks
+
+`health_checks.json` (in this folder) lists what must keep working. Dev Manager runs every check daily at
+11:00 (`C:\Git\devmanager\health_check.py`, Task Scheduler `DevManager_DailyHealthCheck`): a failing check
+opens a Dev Manager task (Backlog, high priority, so the agents fix it) and the owner gets one Telegram
+summary. Checks marked `"pre_merge": true` also run before every Dev Manager merge: if one passes on the base
+branch but fails on the task branch, the task goes back to the Coder. (Owner, 2026-12-02: "we develop
+something but in the near future it gets broken".)
+
+- A new or changed feature (page/tab, endpoint, scheduled job, report, integration) comes with its check in
+  `health_checks.json`, in the same task. Give each check a `why`: what the owner loses if it breaks.
+- Never weaken, delete or disable a check to make it pass: fix the cause. A feature retired on purpose gets
+  `"enabled": false` plus a `"disabled_reason"`.
+- Run one check: `python C:\Git\devmanager\health_check.py --project "Viziwall ERP" --check <id> --dry-run`.
+  Check kinds (command, http, scheduled_task, file_fresh, log, railway) and fields: the docstring of
+  `C:\Git\devmanager\health_check.py`.
+
+What the ERP checks cover: backend tests, one alembic head and the frontend build (all pre_merge); the live
+app's /health; admin.viziwall.com redirecting to the Cloudflare (Google Workspace) login; the app refusing
+requests that skip Cloudflare (403); and Railway running the latest master (Dev Manager starts each deploy).
+
 ## Backups
 - **In-app download**: the Backup page (sidebar) calls the login-protected `GET /api/backup` and
   downloads `viziwall-backup-<yyyyMMdd-HHmmss>.zip` (manifest + one JSON per table, uploaded files

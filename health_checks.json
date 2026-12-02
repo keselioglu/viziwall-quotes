@@ -1,0 +1,68 @@
+{
+ "_doc": "Health checks for this project. Run daily (11:00) by Dev Manager's health_check.py; checks with pre_merge also run before every Dev Manager merge. Rules: CLAUDE.md 'Health checks'. Format: C:/Git/devmanager/health_check.py.",
+ "checks": [
+  {
+   "id": "backend-tests",
+   "name": "Backend tests",
+   "why": "API, permissions, Cloudflare login and the migrations' data rules.",
+   "run": "python -m pytest -q -p no:cacheprovider",
+   "cwd": "backend",
+   "timeout_s": 900,
+   "pre_merge": true
+  },
+  {
+   "id": "migrations-one-head",
+   "name": "Database migrations have one head",
+   "why": "Two heads make the deploy's 'alembic upgrade head' fail.",
+   "run": "python -m alembic heads",
+   "cwd": "backend",
+   "expect_output": "[0-9a-f]+ \\(head\\)",
+   "timeout_s": 120,
+   "pre_merge": true
+  },
+  {
+   "id": "frontend-build",
+   "name": "Frontend type-checks and builds",
+   "why": "tsc + vite build: every page compiles.",
+   "run": "npm run build",
+   "cwd": "frontend",
+   "setup_if_missing": {
+    "path": "node_modules",
+    "run": "npm ci --no-audit --no-fund"
+   },
+   "timeout_s": 900,
+   "pre_merge": true
+  },
+  {
+   "id": "live-health",
+   "name": "Live app answers",
+   "why": "The Railway service is up.",
+   "kind": "http",
+   "url": "https://viziwall-quotes-production.up.railway.app/health",
+   "expect_status": 200
+  },
+  {
+   "id": "login-cloudflare",
+   "name": "admin.viziwall.com asks for the Google Workspace login",
+   "why": "Cloudflare Access (only @viziwall.com Google accounts) is in front of the ERP.",
+   "kind": "http",
+   "url": "https://admin.viziwall.com/",
+   "expect_status": 302,
+   "expect_location": "cloudflareaccess.com"
+  },
+  {
+   "id": "app-gate",
+   "name": "The app refuses requests that skip Cloudflare",
+   "why": "REQUIRE_CF_ACCESS is on: the public Railway address is not a way around the login.",
+   "kind": "http",
+   "url": "https://viziwall-quotes-production.up.railway.app/api/quotations",
+   "expect_status": 403
+  },
+  {
+   "id": "live-is-master",
+   "name": "Railway runs the latest master",
+   "why": "Every merge is deployed (Dev Manager starts the deploy itself).",
+   "kind": "railway"
+  }
+ ]
+}
