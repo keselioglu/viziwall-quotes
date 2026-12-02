@@ -126,7 +126,7 @@ def list_quotation_versions(quotation_id: str, db: Session = Depends(get_db)):
     base = base_quote_number(quotation.quote_number)
     rows = (
         _with_relations(db.query(Quotation))
-        .filter((Quotation.quote_number == base) | Quotation.quote_number.like(f"{base}-V%"))
+        .filter((Quotation.quote_number == base) | Quotation.quote_number.ilike(f"{base}-V%"))  # legacy "-v<n>" too
         .order_by(Quotation.created_at)
         .all()
     )

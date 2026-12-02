@@ -4,7 +4,7 @@
   {
    "id": "backend-tests",
    "name": "Backend tests",
-   "why": "API, permissions, Cloudflare login and the migrations' data rules.",
+   "why": "API, permissions, Cloudflare login, quotation/version numbering and the migrations' data rules.",
    "run": "python -m pytest -q -p no:cacheprovider",
    "cwd": "backend",
    "timeout_s": 900,
