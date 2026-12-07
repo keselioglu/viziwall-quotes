@@ -222,7 +222,8 @@ def test_render_without_items_matches_old_template(db, clean, customer, user):
 
 def test_migration_creates_and_drops_tables(tmp_path):
     db_path = tmp_path / "migration.db"
-    _alembic(db_path, "upgrade", "head")
+    # Upgrade to this migration, not "head": later migrations must not break this test.
+    _alembic(db_path, "upgrade", NEW_REVISION)
     conn = sqlite3.connect(db_path)
     try:
         assert set(_columns(conn, "not_included_items")) == {
@@ -244,7 +245,7 @@ def test_migration_creates_and_drops_tables(tmp_path):
     finally:
         conn.close()
     heads = [line for line in _alembic(db_path, "heads").splitlines() if line.strip()]
-    assert len(heads) == 1 and heads[0].startswith(NEW_REVISION)
+    assert len(heads) == 1
 
     _alembic(db_path, "downgrade", "-1")
     conn = sqlite3.connect(db_path)

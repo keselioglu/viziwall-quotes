@@ -171,6 +171,10 @@ class Quotation(Base):
     # Marks a project done by hand when its documents are not uploaded (e.g. old 2026 projects).
     # A project counts as done if this is set OR all its required document steps are done.
     marked_done = Column(Boolean, nullable=False, default=False, server_default=false())
+    # Kept out of the Approved Projects "Done" list; the project is still listed under Past projects
+    # (its year tab). Set once by migration a7c3e9d2f5b8 on every project that was done on
+    # 2026-12-07, so Done started empty; projects finished after that show in Done as normal.
+    moved_to_past = Column(Boolean, nullable=False, default=False, server_default=false())
 
     # This quotation's own copy of the Terms & Conditions (see app.pdf.parse_terms for the markup).
     # Copied from a terms template; editing or deleting the template never changes it.

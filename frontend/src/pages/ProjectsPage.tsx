@@ -80,7 +80,9 @@ export default function ProjectsPage() {
     return (projects ?? []).filter((p) => {
       // Past projects: all projects (done or not) of the selected year.
       if (pastMode) return selectedTab === null || yearTabKey(p) === selectedTab;
-      if (filter === "done") return p.is_done;
+      // Done: finished projects, except the ones moved to Past projects (all projects done before
+      // 2026-12-07 were moved there once, so Done only collects projects finished after that).
+      if (filter === "done") return p.is_done && !p.moved_to_past;
       return !p.is_done;
     });
   }, [projects, filter, pastMode, selectedTab]);
@@ -193,7 +195,11 @@ export default function ProjectsPage() {
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={9} className="empty-row">
-                  {projects.length === 0 ? "No approved quotations yet." : "No projects match this filter."}
+                  {projects.length === 0
+                    ? "No approved quotations yet."
+                    : filter === "done" && !pastMode
+                      ? "No done projects yet. Earlier projects are under Past projects."
+                      : "No projects match this filter."}
                 </td>
               </tr>
             )}

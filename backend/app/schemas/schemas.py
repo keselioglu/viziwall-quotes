@@ -474,6 +474,7 @@ class ProjectSummaryOut(BaseModel):
     project_year: Optional[int] = None  # manual year label, not derived from dates
     remaining_payment_amount: Optional[Decimal] = None  # NULL or 0 means fully paid
     marked_done: bool = False  # marked done by hand (documents not uploaded)
+    moved_to_past: bool = False  # kept out of the "Done" list; still listed under Past projects
     approved_at: Optional[datetime] = None  # created_at of the earliest approval proof
     steps: list[ProjectStepOut]
     done_count: int

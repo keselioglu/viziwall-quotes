@@ -101,6 +101,7 @@ def _build_summaries(db: Session, quotations: list[Quotation]) -> list[dict]:
             "project_year": q.project_year,
             "remaining_payment_amount": q.remaining_payment_amount,
             "marked_done": bool(q.marked_done),
+            "moved_to_past": bool(q.moved_to_past),
             "approved_at": approved_at.get(q.id),
             "steps": steps,
             "done_count": done_count,

@@ -290,6 +290,7 @@ export interface ProjectSummary {
   required_count: number;
   is_done: boolean;
   marked_done: boolean;
+  moved_to_past: boolean; // kept out of the "Done" list; still listed under Past projects
 }
 
 export interface ProjectDetail extends ProjectSummary {

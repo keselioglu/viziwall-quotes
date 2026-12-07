@@ -134,6 +134,22 @@ def test_marked_done_makes_project_done_with_missing_steps(db, make_quotation):
     assert summary["is_done"] is True
 
 
+def test_moved_to_past_defaults_to_false_and_is_listed(db, make_quotation):
+    # A project finished from now on is not moved: the Done list shows it.
+    new = make_quotation(status=QuoteStatus.approved, marked_done=True)
+    # Moved once by migration a7c3e9d2f5b8: still listed (Past projects), still done, flagged.
+    moved = make_quotation(status=QuoteStatus.approved, marked_done=True, moved_to_past=True)
+    db.expire_all()
+    assert db.get(Quotation, new.id).moved_to_past is False
+
+    summaries = {s["id"]: s for s in list_projects(db)}
+    assert summaries[new.id]["moved_to_past"] is False
+    assert summaries[new.id]["is_done"] is True
+    assert summaries[moved.id]["moved_to_past"] is True
+    assert summaries[moved.id]["is_done"] is True
+    assert get_project(moved.id, db)["moved_to_past"] is True
+
+
 def test_patch_marked_done_switches_state(db, make_quotation):
     q = make_quotation(status=QuoteStatus.approved, project_year=2026)
 
