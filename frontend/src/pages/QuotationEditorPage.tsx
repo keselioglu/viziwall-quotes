@@ -232,7 +232,7 @@ export default function QuotationEditorPage() {
   const keepFormOnApprovedRef = useRef(false);
 
   useEffect(() => {
-    // A new version is filled like a loaded quote, but starts as a draft with no valid-until date.
+    // A new version is filled like a loaded quote (keeping the source's valid-until date), but starts as a draft.
     const isVersion = !existing && !!versionSource;
     const source = existing ?? versionSource;
     if (!source) return;
@@ -260,7 +260,7 @@ export default function QuotationEditorPage() {
     setContactEmail(source.contact_email ?? "tugberk@viziwall.com");
     setServiceDescription(source.service_description || "");
     setNotes(source.notes || "");
-    setValidUntil(isVersion ? "" : source.valid_until || "");
+    setValidUntil(source.valid_until || "");
     // A new version keeps the source's (possibly edited) terms, not the current default template.
     setTermsTemplateId(source.terms_template_id ?? "");
     setTermsTitle(source.terms_title ?? "");
